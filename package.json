@@ -79,7 +79,7 @@
     "js-yaml": "^4.3.2",
     "mdast-util-from-markdown": "2.1.0",
     "micromark": "4.0.3",
-    "xmlbuilder2": "^4.0.3",
+    "xmlbuilder2": "^4.1.0",
     "yaml": "2.9.1"
   },
   "devDependencies": {
