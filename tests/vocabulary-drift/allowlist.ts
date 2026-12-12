@@ -22,7 +22,7 @@ export interface AllowlistEntry {
 }
 
 /** Next review of the unchanged 22 divergence keys, rechecked on 2026-12-12.
- *  Current evidence and next decisions: docs/internal/vocabulary-review-2026-12-12.md.
+ *  Current evidence: PR #788. Prior per-key conditions: docs/internal/vocabulary-review-2026-11-16.md.
  *  New or stale divergences still fail; no runtime vocabulary is changed. */
 const NEXT_REVIEW = '2026-12-22';
 
