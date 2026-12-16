@@ -440,5 +440,14 @@ export function validateRepoModel(input: RepoModelInput): RepoFinding[] {
   // Phase 10 — candidate-only fields on admitted canon (ELEMENT_PRIMITIVES.md
   // §7.29, ADMIT-009).
   checkCandidateFields(input, findings);
+  if (input.methodologyVersion === 'application-composition-contract-1') {
+    for (const doc of input.elements) {
+      const d = doc.data;
+      if (d?.notation !== 'application-component' || d.zone !== 'canon' || (d.admission_state !== undefined && d.admission_state !== 'active')) continue;
+      const parents = input.relations.filter(r => r.data?.type === 'composition' && r.data.to === d.id && r.data.zone === 'canon' && (r.data.admission_state === undefined || r.data.admission_state === 'active'));
+      if (!parents.length) findings.push({ scope: 'repo', id: docId(doc) ?? '', ruleId: 'SCHEMA_INVALID',
+        message: `${doc.path}: composition.parent_coverage: expected exactly one admitted parent throughout lifetime; actual orphan; affected ID ${String(d.id)}; REL IDs []; witness [${String(d.valid_from)}, ${String(d.valid_to)}].` });
+    }
+  }
   return findings;
 }
