@@ -1,5 +1,26 @@
 # BPMN 2.0 Validation Rules
 
+## Application composition candidate: qualification boundary
+
+HQ #1308 authorizes Application composition contract 1 as an unreleased,
+explicitly selected candidate, not as a change to the shipped default.
+The supplied handoff identifies these immutable inputs:
+
+| Input | Methodology commit | SHA-256 |
+|---|---|---|
+| `notations/CONTRACT.md` | `606f381a2f56561ff18018c45f9ccda35c186286` | `73d02b3015799f008d591f5be024e23e1ff18cfd0ca9782464f79d91725c4fbe` |
+| `notations/ELEMENT_PRIMITIVES.md` | `606f381a2f56561ff18018c45f9ccda35c186286` | `54c131bfd02e770f88cde32cbbf1657fb56ef816490597f2b19f153f53255d04` |
+| `notations/elements/17-relations.md` | `606f381a2f56561ff18018c45f9ccda35c186286` | `70ee71e75a259a95cddea43462364fd328beacfd9cc9d9b57ea7b223bb3e5123` |
+| `tools/tests/test_lint_encoding.py` | `7ff3de8d2335ebbf1606ac83104220ade453059b` | `abf4cac1878dc8ff829bb174030c405bcf997f159f356a890b15356000ca8499` |
+| `tools/lint.py` | `7ff3de8d2335ebbf1606ac83104220ade453059b` | `c29ee321871f292f5dc372b3eaa31a4b52788aa938f4ba4e5900b341f6a7643f` |
+
+These are supplied provenance pins, not evidence that Studio has executed or
+passed the conformance suite. The existing vocabulary pin and drift checks
+remain unchanged. Component authoring, temporal validation and independent
+review are not established by this documentation update. In particular,
+recognizing a component header or a composition kind alone must not be reported
+as enforcement of full-lifetime parent coverage or common-date cycle checks.
+
 ## Overview
 
 The Transitrix Studio validator provides **3 layers of validation**:
