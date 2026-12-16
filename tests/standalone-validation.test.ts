@@ -57,6 +57,20 @@ function repo(files:Record<string,string>) {
  finally {rmSync(root,{recursive:true,force:true});}
 }
 describe('actual repository coverage dispatch', () => {
+ it('dispatches candidate components and retains unsupported-version coverage', () => {
+  const component = {...envelope, notation:'application-component', id:'APPLICATION_COMPONENT-IMPORT-1'};
+  const file = 'canon/elements/03_application/application-components/APPLICATION_COMPONENT-IMPORT-1.yaml';
+  const selected = {'transitrix.yaml':'methodology_version: application-composition-contract-1\n'};
+  const good = repo({...selected, [file]:yaml.dump(component)});
+  expect(good.coverage).toMatchObject({discovered:1, validated:1, unvalidated:0});
+  expect(good.views.filter(f => f.severity === 'error')).toEqual([]);
+  const bad = repo({...selected, [file]:yaml.dump({...component, parent:'APPLICATION-CRM-1'})});
+  expect(bad.views).toContainEqual(expect.objectContaining({file, ruleId:'SCHEMA_INVALID', severity:'error'}));
+  const unselected = repo({[file]:yaml.dump(component)});
+  expect(unselected.coverage).toMatchObject({discovered:1, validated:0, unvalidated:1});
+  expect(unselected.skipped).toContainEqual({file, notation:'application-component'});
+  expect(unselected.views).toContainEqual(expect.objectContaining({file, ruleId:'NOTATION-SKIP-001'}));
+ });
  it('isolates nested catalogues and independent validation runs', () => {
   const one = yaml.dump(examples.organization);
   const two = yaml.dump({...examples.organization,id:'ORGANIZATION-2'});
