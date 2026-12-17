@@ -280,4 +280,44 @@ function checkComposition(input: RepoModelInput, findings: RepoFinding[]): void 
       }
     }
   }
+  // The active graph changes only at interval boundaries. Checking each start
+  // therefore detects common-date cycles without rejecting historical reversal.
+  // Iterative DFS keeps deeply nested valid catalogues off the JS call stack.
+  for (const at of [...new Set(edges.map(e => e.start))].sort((a, b) => a - b)) {
+    const adjacency = new Map<string, typeof edges>();
+    for (const edge of edges) {
+      if (edge.start > at || edge.end < at) continue;
+      const outgoing = adjacency.get(edge.from) ?? [];
+      outgoing.push(edge);
+      adjacency.set(edge.from, outgoing);
+    }
+    const finished = new Set<string>();
+    for (const root of adjacency.keys()) {
+      if (finished.has(root)) continue;
+      const path = [root], rels: string[] = [];
+      const positions = new Map([[root, 0]]);
+      const stack = [{ node: root, next: 0 }];
+      while (stack.length) {
+        const frame = stack[stack.length - 1];
+        const edge = adjacency.get(frame.node)?.[frame.next++];
+        if (!edge) {
+          finished.add(frame.node);
+          positions.delete(frame.node);
+          stack.pop();
+          path.pop();
+          if (rels.length) rels.pop();
+        } else if (positions.has(edge.to)) {
+          const start = positions.get(edge.to)!;
+          const ids = path.slice(start), evidence = [...rels.slice(start), edge.id];
+          findings.push({ scope: 'repo', id: edge.id, ruleId: 'SCHEMA_INVALID',
+            message: `${input.relations.find(d => docId(d) === edge.id)?.path ?? edge.id}: composition.from/to: expected acyclic ownership; actual cycle; affected IDs ${JSON.stringify(ids)}; REL IDs ${JSON.stringify(evidence)}; witness ${new Date(at * 86400000).toISOString().slice(0, 10)}.` });
+        } else if (!finished.has(edge.to)) {
+          positions.set(edge.to, path.length);
+          path.push(edge.to);
+          rels.push(edge.id);
+          stack.push({ node: edge.to, next: 0 });
+        }
+      }
+    }
+  }
 }

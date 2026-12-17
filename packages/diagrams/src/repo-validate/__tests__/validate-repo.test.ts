@@ -6,6 +6,54 @@ function el(path: string, data: Record<string, unknown> | null, parseError?: str
   return { path, data, parseError };
 }
 
+describe('candidate composition common-date cycles', () => {
+  const envelope = { zone: 'canon', valid_from: '2026-01-01', valid_to: null };
+  function model(count: number): RepoModelInput {
+    return {
+      methodologyVersion: 'application-composition-contract-1',
+      elements: Array.from({ length: count }, (_, i) => el(`canon/elements/C-${i}.yaml`, {
+        ...envelope, notation: 'application-component', id: `APPLICATION_COMPONENT-${i + 1}`,
+      })),
+      relations: [],
+    };
+  }
+  function edge(m: RepoModelInput, from: number, to: number, start = '2026-01-01', end: string | null = null) {
+    const id = `REL-${m.relations.length + 1}`;
+    m.relations.push(el(`canon/relations/${id}.yaml`, { ...envelope, id,
+      type: 'composition', from: `APPLICATION_COMPONENT-${from}`, to: `APPLICATION_COMPONENT-${to}`,
+      valid_from: start, valid_to: end,
+    }));
+  }
+  const cycles = (m: RepoModelInput) => validateRepoModel(m).filter(f => f.message.includes('expected acyclic ownership'));
+
+  it('rejects a self-link and retains its relation and witness', () => {
+    const m = model(1);
+    edge(m, 1, 1);
+    expect(cycles(m)).toEqual([expect.objectContaining({ ruleId: 'SCHEMA_INVALID',
+      message: expect.stringContaining('witness 2026-01-01') })]);
+    expect(cycles(m)[0].message).toContain('REL-1');
+  });
+  it('reports all three cycle nodes and contributing relations', () => {
+    const m = model(3);
+    edge(m, 1, 2); edge(m, 2, 3); edge(m, 3, 1);
+    const findings = cycles(m);
+    expect(findings).toHaveLength(1);
+    for (const id of ['APPLICATION_COMPONENT-1', 'APPLICATION_COMPONENT-2', 'APPLICATION_COMPONENT-3', 'REL-1', 'REL-2', 'REL-3']) expect(findings[0].message).toContain(id);
+  });
+  it('does not confuse disjoint reversal with a simultaneous cycle', () => {
+    const m = model(2);
+    edge(m, 1, 2, '2026-01-01', '2026-04-15'); edge(m, 2, 1, '2026-04-16');
+    expect(cycles(m)).toEqual([]);
+  });
+  it('traverses a deep chain and detects its closing edge without recursion', () => {
+    const m = model(12000);
+    for (let i = 1; i < 12000; i++) edge(m, i, i + 1);
+    expect(cycles(m)).toEqual([]);
+    edge(m, 12000, 1);
+    expect(cycles(m)).toHaveLength(1);
+  });
+});
+
 /** A small clean model mirroring the acme_corp shape: relations use `from`/`to`
  *  and every endpoint resolves to an element. Should produce zero findings —
  *  the parity bar against lint.py on the worked example. */
