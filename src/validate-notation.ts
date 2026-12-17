@@ -42,7 +42,9 @@ const VALIDATORS: Record<string, NotationValidator> = Object.fromEntries(
 );
 
 // HQ #1308 candidate; released methodology pins do not select it.
-VALIDATORS['application-component'] = (data, options = {}) => {
+// Candidate dispatch does not extend the discovered released registry.
+// Keep FILE_VALIDATABLE_NOTATIONS a faithful projection of that registry.
+const validateApplicationComponent: NotationValidator = (data, options = {}) => {
   if (options.methodologyVersion !== 'application-composition-contract-1') return {
     valid: true, errors: [], warnings: [{ code: 'NOTATION-SKIP-001',
       message: 'application-component requires explicit application-composition-contract-1 selection; unvalidated.' }],
@@ -92,7 +94,8 @@ export function inferNotationFromFilename(filePath: string): string | undefined 
 /** True when `transitrix validate <file>` has a per-notation validator for this
  *  notation — i.e. it can reproduce the preview's error block. */
 export function isFileValidatableNotation(notation: string): boolean {
-  return Object.prototype.hasOwnProperty.call(VALIDATORS, notation);
+  return notation === 'application-component'
+    || Object.prototype.hasOwnProperty.call(VALIDATORS, notation);
 }
 
 /** Notation short names the methodology registers (element TYPE short names —
@@ -164,7 +167,10 @@ export function validateNotationDoc(
   data: unknown,
   options: ValidateNotationOptions = {},
 ): ValidationReport {
-  const result = VALIDATORS[notation](data, {
+  const validator = notation === 'application-component'
+    ? validateApplicationComponent
+    : VALIDATORS[notation];
+  const result = validator(data, {
     ...options,
     methodologyVersion: options.methodologyVersion ?? (options.filePath ? readMethodologyVersion(dirname(options.filePath)) : undefined),
   });
