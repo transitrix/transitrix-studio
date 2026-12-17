@@ -57,6 +57,46 @@ function repo(files:Record<string,string>) {
  finally {rmSync(root,{recursive:true,force:true});}
 }
 describe('actual repository coverage dispatch', () => {
+ it('checks transfer, nesting and temporal mutations through repository validation', () => {
+  const crm='APPLICATION-CRM-1', ops='APPLICATION-OPERATIONS-1';
+  const imp='APPLICATION_COMPONENT-IMPORT-1', parser='APPLICATION_COMPONENT-PARSER-1';
+  const elements = [crm,ops,imp,parser].map(id => ({...envelope,id,
+   notation:id.startsWith('APPLICATION_COMPONENT-')?'application-component':'application'}));
+  const edge = (id:string, from:string, to:string, valid_from='2026-01-01', valid_to:string|null=null) =>
+   ({...envelope,notation:'relation',id,type:'composition',from,to,valid_from,valid_to});
+  const baseline = [edge('REL-1',crm,imp,'2026-01-01','2026-04-15'),
+   edge('REL-2',ops,imp,'2026-04-16'),edge('REL-3',imp,parser)];
+  const run = (relations:Record<string,unknown>[], nodes:Record<string,unknown>[]=elements) => {
+   const files:Record<string,string>={'transitrix.yaml':'methodology_version: application-composition-contract-1\n'};
+   for(const d of nodes) files[`canon/elements/${d.id}.yaml`]=yaml.dump(d);
+   for(const d of relations) files[`canon/relations/${d.id}.yaml`]=yaml.dump(d);
+   return repo(files).canon;
+  };
+  expect(run(baseline)).toEqual([]);
+  for(const [start,witness,count] of [['2026-04-15','2026-04-15',2],['2026-04-17','2026-04-16',0]] as const) {
+   const findings=run(baseline.map(d=>d.id==='REL-2'?{...d,valid_from:start}:d));
+   const failure=findings.find(f=>f.message.includes(`actual ${count} parents`))!;
+   expect(failure.ruleId).toBe('SCHEMA_INVALID');
+   for(const value of [imp,'REL-1','REL-2',witness,'composition.parent_coverage']) expect(failure.message).toContain(value);
+  }
+  for(const target of ['APPLICATION_COMPONENT-MISSING-1',crm]) {
+   expect(run([{...baseline[0],to:target},...baseline.slice(1)])).toContainEqual(
+    expect.objectContaining({ruleId:'REL-002',message:expect.stringContaining(target)}));
+  }
+  expect(run(baseline,elements.map(d=>d.id===imp?{...d,valid_to:'2026-04-14'}:d))).toContainEqual(
+   expect.objectContaining({ruleId:'REL-003',message:expect.stringContaining(imp)}));
+  expect(run(baseline.filter(d=>d.id!=='REL-3')).some(f=>f.message.includes(parser)&&f.message.includes('2026-01-01'))).toBe(true);
+  expect(run([...baseline,edge('REL-4',crm,imp)]).some(f=>f.message.includes('2 parents'))).toBe(true);
+  expect(run(baseline,elements.map(d=>d.id===crm?{...d,admission_state:'proposed'}:d))).some(f=>f.ruleId==='REL-002')).toBe(true);
+  const parentless=baseline.filter(d=>d.id!=='REL-3');
+  expect(run(parentless,elements.map(d=>d.id===parser?{...d,admission_state:'proposed'}:d))).toEqual([]);
+  expect(run(parentless,elements.map(d=>d.id===parser?{...d,status:'draft'}:d))).some(f=>f.message.includes('0 parents'))).toBe(true);
+  const reversal=[edge('REL-1',crm,imp,'2026-01-01','2026-04-15'),
+   edge('REL-2',imp,parser,'2026-01-01','2026-04-15'),
+   edge('REL-3',crm,parser,'2026-04-16'),edge('REL-4',parser,imp,'2026-04-16')];
+  expect(run(reversal)).toEqual([]);
+ });
+
  it('dispatches candidate components and retains unsupported-version coverage', () => {
   const component = {...envelope, notation:'application-component', id:'APPLICATION_COMPONENT-IMPORT-1'};
   const file = 'canon/elements/03_application/application-components/APPLICATION_COMPONENT-IMPORT-1.yaml';
