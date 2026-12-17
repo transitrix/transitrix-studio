@@ -8,6 +8,8 @@
 
 import * as vscode from 'vscode';
 import * as path from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { collectExistingCanonIds } from '../../src/scaffold.js';
 import { isIsoDate } from '../../src/cli-parse.js';
 import {
   gitUserName,
@@ -23,6 +25,23 @@ export const NEW_GOAL_ELEMENT_COMMAND = 'transitrixStudio.newGoalElement';
 export const NEW_DRIVER_ELEMENT_COMMAND = 'transitrixStudio.newDriverElement';
 export const NEW_CONSTRAINT_ELEMENT_COMMAND = 'transitrixStudio.newConstraintElement';
 export const NEW_REQUIREMENT_ELEMENT_COMMAND = 'transitrixStudio.newRequirementElement';
+
+export const NEW_APPLICATION_COMPONENT_COMMAND = 'transitrixStudio.newApplicationComponent';
+export async function newApplicationComponentCommand(): Promise<void> {
+  const root = resolveRoot();
+  if (!root) return;
+  const { readMethodologyVersion } = await import('../../src/methodology-version.js');
+  if (readMethodologyVersion(root) !== 'application-composition-contract-1') throw new Error('Explicit candidate manifest selection required.');
+  const common = await promptCommonFields(root, 'Application Component', 'Canonical component ID', 'APPLICATION_COMPONENT-1');
+  if (!common) return;
+  if (!/^APPLICATION_COMPONENT-(?:[A-Za-z0-9]+-)*[1-9][0-9]*$/.test(common.id) || collectExistingCanonIds(root).has(common.id)) throw new Error('Invalid or duplicate component ID.');
+  const folder = path.join(root, 'canon/elements/03_application/application-components');
+  const file = path.join(folder, `${common.id}.yaml`);
+  mkdirSync(folder, { recursive: true });
+  // Parentless creation is a proposal, not fabricated passing admission.
+  writeFileSync(file, `notation: application-component\nid: ${common.id}\nname: ${JSON.stringify(common.name)}\nzone: canon\nadmission_state: proposed\nproposed_at: "${todayIso()}"\nproposed_by: transitrix-studio\nvalid_from: "${common.validFrom}"\nvalid_to: null\n`, { encoding: 'utf8', flag: 'wx' });
+  await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file));
+}
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);

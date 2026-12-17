@@ -49,6 +49,8 @@ import {
 import { OPEN_THEME_COMMAND } from './diagram-frame.js';
 import {
   NEW_GOAL_ELEMENT_COMMAND,
+  NEW_APPLICATION_COMPONENT_COMMAND,
+  newApplicationComponentCommand,
   newGoalElementCommand,
   NEW_DRIVER_ELEMENT_COMMAND,
   newDriverElementCommand,
@@ -416,6 +418,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void |
     vscode.commands.registerTextEditorCommand('transitrix.openPreview', openPreviewHandler),
     vscode.commands.registerCommand(CHECK_DOCUMENT_COMMAND, checkDocumentProvenanceCommand),
     vscode.commands.registerCommand(NEW_GOAL_ELEMENT_COMMAND, () => newGoalElementCommand()),
+    vscode.commands.registerCommand(NEW_APPLICATION_COMPONENT_COMMAND, newApplicationComponentCommand),
     vscode.commands.registerCommand(NEW_DRIVER_ELEMENT_COMMAND, () => newDriverElementCommand()),
     vscode.commands.registerCommand(NEW_CONSTRAINT_ELEMENT_COMMAND, () => newConstraintElementCommand()),
     vscode.commands.registerCommand(NEW_REQUIREMENT_ELEMENT_COMMAND, () => newRequirementElementCommand()),
