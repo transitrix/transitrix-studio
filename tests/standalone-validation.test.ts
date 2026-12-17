@@ -87,10 +87,10 @@ describe('actual repository coverage dispatch', () => {
    expect.objectContaining({ruleId:'REL-003',message:expect.stringContaining(imp)}));
   expect(run(baseline.filter(d=>d.id!=='REL-3')).some(f=>f.message.includes(parser)&&f.message.includes('2026-01-01'))).toBe(true);
   expect(run([...baseline,edge('REL-4',crm,imp)]).some(f=>f.message.includes('2 parents'))).toBe(true);
-  expect(run(baseline,elements.map(d=>d.id===crm?{...d,admission_state:'proposed'}:d))).some(f=>f.ruleId==='REL-002')).toBe(true);
+  expect(run(baseline,elements.map(d=>d.id===crm?{...d,admission_state:'proposed'}:d)).some(f=>f.ruleId==='REL-002')).toBe(true);
   const parentless=baseline.filter(d=>d.id!=='REL-3');
   expect(run(parentless,elements.map(d=>d.id===parser?{...d,admission_state:'proposed'}:d))).toEqual([]);
-  expect(run(parentless,elements.map(d=>d.id===parser?{...d,status:'draft'}:d))).some(f=>f.message.includes('0 parents'))).toBe(true);
+  expect(run(parentless,elements.map(d=>d.id===parser?{...d,status:'draft'}:d)).some(f=>f.message.includes('0 parents'))).toBe(true);
   const reversal=[edge('REL-1',crm,imp,'2026-01-01','2026-04-15'),
    edge('REL-2',imp,parser,'2026-01-01','2026-04-15'),
    edge('REL-3',crm,parser,'2026-04-16'),edge('REL-4',parser,imp,'2026-04-16')];
