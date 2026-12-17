@@ -241,7 +241,14 @@ function checkComposition(input: RepoModelInput, findings: RepoFinding[]): void 
   const day = (v: string) => Date.parse(v) / 86400000;
   const window = (d: Record<string, unknown>) => (d.valid_from === null || isoDate(d.valid_from)) && (d.valid_to === null || isoDate(d.valid_to))
     ? { start: day(d.valid_from === null ? '0001-01-01' : d.valid_from), end: d.valid_to === null ? Infinity : day(d.valid_to) } : undefined;
-  const admitted = (d: Record<string, unknown>) => d.zone === 'canon' && (d.admission_state === undefined || d.admission_state === 'active');
+  const admitted = (d: Record<string, unknown>) => d.zone === 'canon'
+    && (d.admission_state === undefined || d.admission_state === 'active')
+    && isoDate(d.admitted_at)
+    && typeof d.admitted_by === 'string' && d.admitted_by.trim().length > 0
+    && !!d.gate_checks && typeof d.gate_checks === 'object' && !Array.isArray(d.gate_checks)
+    && ['uniqueness', 'consistency', 'completeness'].every(k =>
+      (d.gate_checks as Record<string, unknown>)[k] === 'pass')
+    && Object.values(d.gate_checks).every(v => v === 'pass');
   const nodes = new Map(input.elements.filter(d => d.data && admitted(d.data)).map(d => [docId(d), d]));
   // Resolve migration bridges before comparing ownership identities. Ambiguous
   // aliases never select an arbitrary endpoint; live IDs retain precedence.

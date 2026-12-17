@@ -7,7 +7,9 @@ function el(path: string, data: Record<string, unknown> | null, parseError?: str
 }
 
 describe('candidate composition common-date cycles', () => {
-  const envelope = { zone: 'canon', valid_from: '2026-01-01', valid_to: null };
+  const envelope = { zone: 'canon', valid_from: '2026-01-01', valid_to: null,
+    admitted_at: '2026-01-01', admitted_by: 'synthetic',
+    gate_checks: { uniqueness: 'pass', consistency: 'pass', completeness: 'pass' } };
   function model(count: number): RepoModelInput {
     return {
       methodologyVersion: 'application-composition-contract-1',
@@ -25,6 +27,22 @@ describe('candidate composition common-date cycles', () => {
     }));
   }
   const cycles = (m: RepoModelInput) => validateRepoModel(m).filter(f => f.message.includes('expected acyclic ownership'));
+
+  it.each(['admitted_at', 'admitted_by', 'gate_checks'])('rejects endpoints missing %s', field => {
+    const m = model(2);
+    edge(m, 1, 2);
+    delete m.elements[0].data![field];
+    expect(validateRepoModel(m)).toContainEqual(expect.objectContaining({
+      ruleId: 'REL-002', message: expect.stringContaining('expected admitted typed endpoints'),
+    }));
+  });
+
+  it('does not use a failed relation gate as ownership evidence', () => {
+    const m = model(2);
+    edge(m, 1, 2);
+    m.relations[0].data!.gate_checks = { ...envelope.gate_checks, consistency: 'fail' };
+    expect(validateRepoModel(m).some(f => f.message.includes('actual 0 parents'))).toBe(true);
+  });
 
   it('identifies endpoint and lifecycle fields independently of parent coverage', () => {
     const m = model(2);
