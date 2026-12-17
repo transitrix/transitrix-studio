@@ -129,7 +129,6 @@ describe('actual repository coverage dispatch', () => {
    expect(diagnostic, label).toBeDefined();
    for (const id of ids) expect(diagnostic!.message, label).toContain(id);
   }
-  const dedup='APPLICATION_COMPONENT-DEDUPLICATION-1';
   const cycleNodes=[...elements,{...envelope,id:dedup,notation:'application-component'}];
   const cycleEdges=[edge('REL-20',imp,parser),edge('REL-21',parser,dedup),edge('REL-22',dedup,imp)];
   const cycle=run(cycleEdges,cycleNodes).find(f=>f.message.includes('expected acyclic ownership'))!;
