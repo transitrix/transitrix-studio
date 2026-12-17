@@ -267,7 +267,7 @@ function checkComposition(input: RepoModelInput, findings: RepoFinding[]): void 
     if (!d || d.type !== 'composition' || !admitted(d)) continue;
     const from = canonical(d.from), to = canonical(d.to);
     const a = nodes.get(from)?.data, b = nodes.get(to)?.data, w = window(d), id = docId(doc) ?? doc.path;
-    if (!a || !b || !['application', 'application-component'].includes(String(a.notation)) || b.notation !== 'application-component') {
+    if (!a || !b || !['APPLICATION', 'APPLICATION_COMPONENT'].includes(from.split('-')[0]) || to.split('-')[0] !== 'APPLICATION_COMPONENT') {
       report('REL-002', `${doc.path}: composition.from/to`, [from || String(d.from), to || String(d.to)], [id], w?.start ?? 0, 'admitted typed endpoints', 'unresolved or wrong TYPE');
       continue;
     }
@@ -280,7 +280,7 @@ function checkComposition(input: RepoModelInput, findings: RepoFinding[]): void 
     edges.push({ ...w, from, to, id });
   }
   for (const [id, doc] of nodes) {
-    if (!id || doc.data?.notation !== 'application-component') continue;
+    if (!id || id.split('-')[0] !== 'APPLICATION_COMPONENT' || !doc.data) continue;
     const w = window(doc.data);
     if (!w || w.start > w.end) continue;
     const incoming = edges.filter(e => e.to === id);
