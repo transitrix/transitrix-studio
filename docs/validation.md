@@ -21,6 +21,20 @@ review are not established by this documentation update. In particular,
 recognizing a component header or a composition kind alone must not be reported
 as enforcement of full-lifetime parent coverage or common-date cycle checks.
 
+### Implementation verification status
+
+The implementation under repair is Studio source revision
+`82cccd87b46c2b252c1717f38b2ca7d730771295`; the pins above identify its
+Methodology design and oracle inputs. No build, project-standard test execution,
+hash verification of local upstream copies, or independent review was available
+in this read-only patch session. Source inspection is not execution evidence.
+
+Reproduction entry points are the Studio palette's **New Goal Element** →
+**Application Component**, and `transitrix validate --scope=repo --strict --json
+--root <fixture>`. Select the candidate manifest explicitly. The temporal tests
+in `tests/standalone-validation.test.ts` exercise April 15–17 transfer boundaries,
+nesting and negative mutations. Their observed run results remain pending.
+
 ## Overview
 
 The Transitrix Studio validator provides **3 layers of validation**:

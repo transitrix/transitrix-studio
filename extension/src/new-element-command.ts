@@ -150,6 +150,18 @@ async function finishScaffold(root: string, outcome: ScaffoldOutcome): Promise<v
 }
 
 export async function newGoalElementCommand(): Promise<void> {
+  // Reuse the contributed New Goal Element palette entry: the candidate
+  // command must be reachable without requiring a command-ID invocation.
+  const kind = await vscode.window.showQuickPick([
+    { label: 'Goal', description: 'Create a motivation-layer goal' },
+    { label: 'Application Component', description: 'Application composition contract 1 candidate only' },
+  ], { title: 'New Transitrix Element', placeHolder: 'Select the element to create' });
+  if (!kind) return;
+  if (kind.label === 'Application Component') {
+    await newApplicationComponentCommand();
+    return;
+  }
+
   const root = resolveRoot();
   if (!root) return;
 
