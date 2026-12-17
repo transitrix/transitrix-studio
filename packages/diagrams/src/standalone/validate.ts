@@ -23,6 +23,12 @@ export function validateStandalone(notation: string, input: unknown, options: St
   const componentState = notation === 'application-component'
     ? (d.admission_state === undefined ? 'active' : d.admission_state) : undefined;
   if (componentState !== undefined && componentState !== 'active') {
+    if (!mapping(d.gate_checks)) fail('gate_checks', 'mapping of standard check outcomes', d.gate_checks);
+    else for (const key of ['uniqueness', 'consistency', 'completeness']) {
+      if (!text(d.gate_checks[key])) {
+        fail(`gate_checks.${key}`, 'nonempty check outcome', d.gate_checks[key]);
+      }
+    }
     if (componentState !== 'proposed' && componentState !== 'rejected') {
       fail('admission_state', 'active|proposed|rejected', componentState, 'ADMIT-001');
     } else {

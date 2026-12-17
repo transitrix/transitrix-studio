@@ -95,6 +95,31 @@ describe('actual repository coverage dispatch', () => {
    edge('REL-2',imp,parser,'2026-01-01','2026-04-15'),
    edge('REL-3',crm,parser,'2026-04-16'),edge('REL-4',parser,imp,'2026-04-16')];
   expect(run(reversal)).toEqual([]);
+  for (const [label, nodes, relations, code, witness, ids, rels] of [
+   ['historical tail', elements.map(d=>d.id===imp?{...d,valid_from:null}:d), baseline, 'SCHEMA_INVALID', '0001-01-01', [imp], ['REL-1','REL-2']],
+   ['future tail', elements, baseline.map(d=>d.id==='REL-2'?{...d,valid_to:'2027-01-01'}:d), 'SCHEMA_INVALID', '2027-01-02', [imp], ['REL-1','REL-2']],
+   ['unbounded containment', elements, baseline.map(d=>d.id==='REL-1'?{...d,valid_from:null}:d), 'REL-003', '0001-01-01', [crm,imp], ['REL-1']],
+   ['self link', elements, baseline.map(d=>d.id==='REL-3'?{...d,from:parser}:d), 'SCHEMA_INVALID', '2026-01-01', [parser], ['REL-3']],
+  ] as const) {
+   const findings = run([...relations], [...nodes]);
+   const diagnostic = findings.find(f=>f.ruleId===code && f.message.includes(witness) && rels.every(id=>f.message.includes(id)));
+   expect(diagnostic, label).toBeDefined();
+   for (const id of ids) expect(diagnostic!.message, label).toContain(id);
+  }
+  const dedup='APPLICATION_COMPONENT-DEDUPLICATION-1';
+  const cycleNodes=[...elements,{...envelope,id:dedup,notation:'application-component'}];
+  const cycleEdges=[edge('REL-20',imp,parser),edge('REL-21',parser,dedup),edge('REL-22',dedup,imp)];
+  const cycle=run(cycleEdges,cycleNodes).find(f=>f.message.includes('expected acyclic ownership'))!;
+  for(const value of [imp,parser,dedup,'REL-20','REL-21','REL-22','2026-01-01']) expect(cycle.message).toContain(value);
+  const chain=Array.from({length:1100},(_,i)=>`APPLICATION_COMPONENT-DEEP-${i+1}`);
+  const deepNodes=[elements[0],...chain.map(id=>({...envelope,id,notation:'application-component'}))];
+  const deepEdges=chain.map((id,i)=>edge(`REL-DEEP-${i+1}`,i?chain[i-1]:crm,id));
+  expect(run(deepEdges,deepNodes)).toEqual([]);
+  const deepCycle=run(deepEdges.map((d,i)=>i?d:{...d,from:chain[chain.length-1]}),deepNodes)
+   .find(f=>f.message.includes('expected acyclic ownership'))!;
+  expect(deepCycle.message).toContain('2026-01-01');
+  for(const id of chain) expect(deepCycle.message).toContain(id);
+  for(const d of deepEdges) expect(deepCycle.message).toContain(d.id);
  });
 
  it('dispatches candidate components and retains unsupported-version coverage', () => {

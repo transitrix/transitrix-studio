@@ -39,7 +39,7 @@ export async function newApplicationComponentCommand(): Promise<void> {
   const file = path.join(folder, `${common.id}.yaml`);
   mkdirSync(folder, { recursive: true });
   // Parentless creation is a proposal, not fabricated passing admission.
-  writeFileSync(file, `notation: application-component\nid: ${common.id}\nname: ${JSON.stringify(common.name)}\nzone: canon\nadmission_state: proposed\nproposed_at: "${todayIso()}"\nproposed_by: transitrix-studio\nvalid_from: "${common.validFrom}"\nvalid_to: null\n`, { encoding: 'utf8', flag: 'wx' });
+  writeFileSync(file, `notation: application-component\nid: ${common.id}\nname: ${JSON.stringify(common.name)}\nzone: canon\nadmission_state: proposed\nproposed_at: "${todayIso()}"\nproposed_by: transitrix-studio\ngate_checks:\n  uniqueness: pending_review\n  consistency: pending_review\n  completeness: pending_review\nvalid_from: "${common.validFrom}"\nvalid_to: null\n`, { encoding: 'utf8', flag: 'wx' });
   await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file));
 }
 
