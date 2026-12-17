@@ -23,8 +23,11 @@ as enforcement of full-lifetime parent coverage or common-date cycle checks.
 
 ### Implementation verification status
 
-The source inspected for this repair is Studio revision
-`12130275aa106d820c1b66d289bd25b431f0ff1c` (before this documentation patch).
+Historical predecessor evidence (Journal 903) supersedes the pending account below:
+HEAD `45b33ec669919642c472c46ed1d8888f2c50146a`; sealed output SHA-256
+`6c3143c3ee390558b324881324fab0cb904857120322897d19b3c0e32c3bbcf0`.
+The checker verified all 11 local manifest files by blob, size and SHA-256.
+`npm test` and `npm run compile:extension` exited 0 on that predecessor.
 The pins above identify the supplied Methodology design and oracle inputs,
 not verified local bytes. Qualification remains incomplete: the permitted
 source inventory contains neither the local upstream packet nor its manifest,
