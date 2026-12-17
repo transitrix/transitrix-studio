@@ -26,6 +26,26 @@ describe('candidate composition common-date cycles', () => {
   }
   const cycles = (m: RepoModelInput) => validateRepoModel(m).filter(f => f.message.includes('expected acyclic ownership'));
 
+  it('identifies endpoint and lifecycle fields independently of parent coverage', () => {
+    const m = model(2);
+    edge(m, 1, 2);
+    m.relations[0].data!.to = 'APPLICATION_COMPONENT-MISSING-1';
+    const endpoint = validateRepoModel(m).find(f => f.message.includes('expected admitted typed endpoints'))!;
+    expect(endpoint.ruleId).toBe('REL-002');
+    expect(endpoint.message).toContain('composition.from/to:');
+    expect(endpoint.message).not.toContain('composition.parent_coverage');
+    expect(endpoint.message).toContain('REL-1');
+    expect(endpoint.message).toContain('witness 2026-01-01');
+
+    m.relations[0].data!.to = 'APPLICATION_COMPONENT-2';
+    m.elements[1].data!.valid_to = '2026-04-14';
+    const lifetime = validateRepoModel(m).find(f => f.ruleId === 'REL-003')!;
+    expect(lifetime.message).toContain('composition.valid_from/valid_to:');
+    expect(lifetime.message).not.toContain('composition.parent_coverage');
+    for (const id of ['APPLICATION_COMPONENT-1', 'APPLICATION_COMPONENT-2', 'REL-1']) expect(lifetime.message).toContain(id);
+    expect(lifetime.message).toContain('witness 2026-01-01');
+  });
+
   it('rejects a self-link and retains its relation and witness', () => {
     const m = model(1);
     edge(m, 1, 1);

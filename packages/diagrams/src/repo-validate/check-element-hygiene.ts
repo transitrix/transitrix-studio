@@ -260,7 +260,7 @@ function checkComposition(input: RepoModelInput, findings: RepoFinding[]): void 
   const edges: Array<{ from: string; to: string; id: string; start: number; end: number }> = [];
   const report = (code: string, file: string, ids: string[], rels: string[], at: number, expected: string, actual: string) => findings.push({
     scope: 'repo', id: ids[0] ?? '', ruleId: code,
-    message: `${file}: composition.parent_coverage: expected ${expected}; actual ${actual}; affected IDs ${JSON.stringify(ids)}; REL IDs ${JSON.stringify(rels)}; witness ${new Date(at * 86400000).toISOString().slice(0, 10)}.`,
+    message: `${file}: ${code === 'REL-002' ? 'composition.from/to' : code === 'REL-003' ? 'composition.valid_from/valid_to' : 'composition.parent_coverage'}: expected ${expected}; actual ${actual}; affected IDs ${JSON.stringify(ids)}; REL IDs ${JSON.stringify(rels)}; witness ${new Date(at * 86400000).toISOString().slice(0, 10)}.`,
   });
   for (const doc of input.relations) {
     const d = doc.data;
@@ -268,7 +268,7 @@ function checkComposition(input: RepoModelInput, findings: RepoFinding[]): void 
     const from = canonical(d.from), to = canonical(d.to);
     const a = nodes.get(from)?.data, b = nodes.get(to)?.data, w = window(d), id = docId(doc) ?? doc.path;
     if (!a || !b || !['APPLICATION', 'APPLICATION_COMPONENT'].includes(from.split('-')[0]) || to.split('-')[0] !== 'APPLICATION_COMPONENT') {
-      report('REL-002', `${doc.path}: composition.from/to`, [from || String(d.from), to || String(d.to)], [id], w?.start ?? 0, 'admitted typed endpoints', 'unresolved or wrong TYPE');
+      report('REL-002', doc.path, [from || String(d.from), to || String(d.to)], [id], w?.start ?? 0, 'admitted typed endpoints', 'unresolved or wrong TYPE');
       continue;
     }
     const aw = window(a), bw = window(b);
