@@ -249,19 +249,30 @@ function checkComposition(input: RepoModelInput, findings: RepoFinding[]): void 
     && ['uniqueness', 'consistency', 'completeness'].every(k =>
       (d.gate_checks as Record<string, unknown>)[k] === 'pass')
     && Object.values(d.gate_checks).every(v => v === 'pass');
-  const nodes = new Map(input.elements.filter(d => d.data && admitted(d.data)).map(d => [docId(d), d]));
+  // Never select a conflicting identity/lifetime by document order.
+  const counts = new Map<string, number>();
+  for (const doc of input.elements) {
+    const id = docId(doc);
+    if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  const ambiguous = new Set([...counts].filter(([, count]) => count > 1).map(([id]) => id));
+  const nodes = new Map(input.elements.filter(d => {
+    const id = docId(d);
+    return id && !ambiguous.has(id) && d.data && admitted(d.data);
+  }).map(d => [docId(d), d]));
   // Resolve migration bridges before comparing ownership identities. Ambiguous
   // aliases never select an arbitrary endpoint; live IDs retain precedence.
   const aliases = new Map<string, string | null>();
   for (const [id, doc] of nodes) {
     if (!id || !Array.isArray(doc.data?.former_ids)) continue;
     for (const alias of doc.data.former_ids) {
-      if (typeof alias !== 'string' || nodes.has(alias)) continue;
+      if (typeof alias !== 'string' || counts.has(alias)) continue;
       aliases.set(alias, aliases.has(alias) ? null : id);
     }
   }
   const canonical = (value: unknown): string => {
     if (typeof value !== 'string') return '';
+    if (ambiguous.has(value)) return '';
     return nodes.has(value) ? value : aliases.get(value) ?? '';
   };
   const edges: Array<{ from: string; to: string; id: string; start: number; end: number }> = [];

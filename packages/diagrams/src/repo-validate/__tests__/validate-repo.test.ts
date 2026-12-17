@@ -28,6 +28,23 @@ describe('candidate composition common-date cycles', () => {
   }
   const cycles = (m: RepoModelInput) => validateRepoModel(m).filter(f => f.message.includes('expected acyclic ownership'));
 
+  it.each([0, 1])('rejects ambiguous endpoint %s in either order', index => {
+    const m = model(2);
+    edge(m, 1, 2);
+    m.elements.push(el('canon/elements/duplicate.yaml', {
+      ...m.elements[index].data, valid_to: '2026-01-01',
+    }));
+    for (const elements of [m.elements, [...m.elements].reverse()]) {
+      const findings = validateRepoModel({ ...m, elements });
+      expect(findings.some(f => f.message.includes('Duplicate id'))).toBe(true);
+      expect(findings).toContainEqual(expect.objectContaining({
+        ruleId: 'REL-002', message: expect.stringContaining('expected admitted typed endpoints'),
+      }));
+      expect(findings.some(f => f.ruleId === 'REL-003')).toBe(false);
+      expect(findings.some(f => f.message.includes('expected acyclic ownership'))).toBe(false);
+    }
+  });
+
   it.each(['relation', 'source', 'target'])('reports invalid %s windows rather than silently skipping them', owner => {
     for (const invalid of ['2026-02-30', '2025-12-31']) {
       const m = model(2);
