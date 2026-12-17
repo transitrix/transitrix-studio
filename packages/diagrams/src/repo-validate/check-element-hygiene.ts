@@ -268,7 +268,7 @@ function checkComposition(input: RepoModelInput, findings: RepoFinding[]): void 
     const from = canonical(d.from), to = canonical(d.to);
     const a = nodes.get(from)?.data, b = nodes.get(to)?.data, w = window(d), id = docId(doc) ?? doc.path;
     if (!a || !b || !['application', 'application-component'].includes(String(a.notation)) || b.notation !== 'application-component') {
-      report('REL-002', doc.path, [from, to], [id], w?.start ?? 0, 'admitted typed endpoints', 'unresolved or wrong TYPE');
+      report('REL-002', `${doc.path}: composition.from/to`, [from || String(d.from), to || String(d.to)], [id], w?.start ?? 0, 'admitted typed endpoints', 'unresolved or wrong TYPE');
       continue;
     }
     const aw = window(a), bw = window(b);
