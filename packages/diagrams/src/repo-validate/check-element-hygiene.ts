@@ -279,11 +279,20 @@ function checkComposition(input: RepoModelInput, findings: RepoFinding[]): void 
     }
     edges.push({ ...w, from, to, id });
   }
+  // Index once: scanning every edge for every component makes a deep,
+  // otherwise valid catalogue quadratic before cycle traversal even starts.
+  // Keep all edges (including duplicates) so ownership evidence is unchanged.
+  const incomingById = new Map<string, typeof edges>();
+  for (const edge of edges) {
+    const incoming = incomingById.get(edge.to) ?? [];
+    incoming.push(edge);
+    incomingById.set(edge.to, incoming);
+  }
   for (const [id, doc] of nodes) {
     if (!id || id.split('-')[0] !== 'APPLICATION_COMPONENT' || !doc.data) continue;
     const w = window(doc.data);
     if (!w || w.start > w.end) continue;
-    const incoming = edges.filter(e => e.to === id);
+    const incoming = incomingById.get(id) ?? [];
     const points = new Set([w.start, ...incoming.map(e => e.start), ...incoming.filter(e => Number.isFinite(e.end)).map(e => e.end + 1)]);
     for (const at of [...points].sort((a, b) => a - b)) {
       if (at < w.start || at > w.end) continue;
