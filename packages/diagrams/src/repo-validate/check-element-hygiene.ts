@@ -61,6 +61,7 @@
 
 import { docId } from './validate-repo.js';
 import type { RepoDoc, RepoFinding, RepoModelInput } from './types.js';
+import { isoDate } from '../standalone/validate.js';
 
 const PScope: RepoFinding['scope'] = 'repo';
 
@@ -233,4 +234,50 @@ function checkActionElements(elements: RepoDoc[], findings: RepoFinding[]): void
 export function checkElementHygiene(input: RepoModelInput, findings: RepoFinding[]): void {
   checkGoalElements(input.elements, findings);
   checkActionElements(input.elements, findings);
+  if (input.methodologyVersion === 'application-composition-contract-1') checkComposition(input, findings);
+}
+
+function checkComposition(input: RepoModelInput, findings: RepoFinding[]): void {
+  const day = (v: string) => Date.parse(v) / 86400000;
+  const window = (d: Record<string, unknown>) => isoDate(d.valid_from) && (d.valid_to === null || isoDate(d.valid_to))
+    ? { start: day(d.valid_from), end: d.valid_to === null ? Infinity : day(d.valid_to) } : undefined;
+  const admitted = (d: Record<string, unknown>) => d.zone === 'canon' && (d.admission_state === undefined || d.admission_state === 'active');
+  const nodes = new Map(input.elements.filter(d => d.data && admitted(d.data)).map(d => [docId(d), d]));
+  const edges: Array<{ from: string; to: string; id: string; start: number; end: number }> = [];
+  const report = (code: string, file: string, ids: string[], rels: string[], at: number, expected: string, actual: string) => findings.push({
+    scope: 'repo', id: ids[0] ?? '', ruleId: code,
+    message: `${file}: composition.parent_coverage: expected ${expected}; actual ${actual}; affected IDs ${JSON.stringify(ids)}; REL IDs ${JSON.stringify(rels)}; witness ${new Date(at * 86400000).toISOString().slice(0, 10)}.`,
+  });
+  for (const doc of input.relations) {
+    const d = doc.data;
+    if (!d || d.type !== 'composition' || !admitted(d)) continue;
+    const from = typeof d.from === 'string' ? d.from : '', to = typeof d.to === 'string' ? d.to : '';
+    const a = nodes.get(from)?.data, b = nodes.get(to)?.data, w = window(d), id = docId(doc) ?? doc.path;
+    if (!a || !b || !['application', 'application-component'].includes(String(a.notation)) || b.notation !== 'application-component') {
+      report('REL-002', doc.path, [from, to], [id], w?.start ?? 0, 'admitted typed endpoints', 'unresolved or wrong TYPE');
+      continue;
+    }
+    const aw = window(a), bw = window(b);
+    if (!w || !aw || !bw || w.start > w.end) continue;
+    if (w.start < aw.start || w.start < bw.start || w.end > aw.end || w.end > bw.end) {
+      report('REL-003', doc.path, [from, to], [id], w.start, 'entire window contained in endpoint lifetimes', 'outside endpoint lifetime');
+      continue;
+    }
+    edges.push({ ...w, from, to, id });
+  }
+  for (const [id, doc] of nodes) {
+    if (!id || doc.data?.notation !== 'application-component') continue;
+    const w = window(doc.data);
+    if (!w || w.start > w.end) continue;
+    const incoming = edges.filter(e => e.to === id);
+    const points = new Set([w.start, ...incoming.map(e => e.start), ...incoming.filter(e => Number.isFinite(e.end)).map(e => e.end + 1)]);
+    for (const at of [...points].sort((a, b) => a - b)) {
+      if (at < w.start || at > w.end) continue;
+      const parents = incoming.filter(e => e.start <= at && at <= e.end);
+      if (parents.length !== 1) {
+        const evidence = parents.length ? parents : incoming;
+        report('SCHEMA_INVALID', doc.path, [id, ...evidence.map(e => e.from)], evidence.map(e => e.id), at, 'exactly one parent throughout lifetime', `${parents.length} parents`);
+      }
+    }
+  }
 }
