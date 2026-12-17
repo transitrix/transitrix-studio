@@ -23,11 +23,18 @@ as enforcement of full-lifetime parent coverage or common-date cycle checks.
 
 ### Implementation verification status
 
-The implementation under repair is Studio source revision
-`82cccd87b46c2b252c1717f38b2ca7d730771295`; the pins above identify its
-Methodology design and oracle inputs. No build, project-standard test execution,
-hash verification of local upstream copies, or independent review was available
-in this read-only patch session. Source inspection is not execution evidence.
+The source inspected for this repair is Studio revision
+`12130275aa106d820c1b66d289bd25b431f0ff1c` (before this documentation patch).
+The pins above identify the supplied Methodology design and oracle inputs,
+not verified local bytes. Qualification remains incomplete: the permitted
+source inventory contains neither the local upstream packet nor its manifest,
+and this session provides source reading and patch-applicability checks only.
+It cannot execute hashing, builds, project-standard tests, Studio, or an
+independent reviewer. No Studio build identity or observed temporal run result
+is therefore asserted here. Patch applicability is not conformance evidence.
+Both repair findings remain open until an execution-capable qualification run
+records local hash comparisons, exact commands and outputs, tested source/build
+identity, and independent approval of that same candidate.
 
 Reproduction entry points are the Studio palette's **New Goal Element** →
 **Application Component**, and `transitrix validate --scope=repo --strict --json
