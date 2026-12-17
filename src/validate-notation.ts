@@ -76,6 +76,7 @@ export function inferNotationFromFilename(filePath: string): string | undefined 
     if (lower.endsWith(`.${notation}.transitrix.yaml`)) return notation;
   }
   const base = lower.split('/').pop() ?? lower;
+  if (/^application_component-.*\.ya?ml$/.test(base)) return 'application-component';
   if (base.startsWith('requirement-') && base.endsWith('.yaml')) return 'requirement';
   if (base.startsWith('constraint-') && base.endsWith('.yaml')) return 'constraint';
   if (base.startsWith('assertion-') && base.endsWith('.yaml')) return 'assertion';
