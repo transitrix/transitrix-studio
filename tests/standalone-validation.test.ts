@@ -89,7 +89,20 @@ describe('actual repository coverage dispatch', () => {
   expect(run([...baseline,edge('REL-4',crm,imp)]).some(f=>f.message.includes('2 parents'))).toBe(true);
   expect(run(baseline,elements.map(d=>d.id===crm?{...d,admission_state:'proposed'}:d)).some(f=>f.ruleId==='REL-002')).toBe(true);
   const parentless=baseline.filter(d=>d.id!=='REL-3');
-  expect(run(parentless,elements.map(d=>d.id===parser?{...d,admission_state:'proposed'}:d))).toEqual([]);
+  const { admitted_at, admitted_by, ...proposalEnvelope } = envelope;
+  const proposal = {...proposalEnvelope, notation:'application-component', id:parser,
+   admission_state:'proposed', proposed_at:'2026-01-01', proposed_by:'transitrix-studio',
+   gate_checks:{uniqueness:'pending_review', consistency:'pending_review', completeness:'pending_review'}};
+  const proposalResult = repo({
+   'transitrix.yaml':'methodology_version: application-composition-contract-1\n',
+   [`canon/elements/03_application/application-components/${parser}.yaml`]:yaml.dump(proposal),
+  });
+  expect(proposalResult.canon).toEqual([]);
+  for (const bucket of [proposalResult.views, proposalResult.compliance, proposalResult.codex]) {
+   expect(bucket.filter(f => f.severity === 'error')).toEqual([]);
+  }
+  expect(proposalResult.skipped).toEqual([]);
+  expect(proposalResult.coverage).toMatchObject({discovered:1,read:1,validated:1,unvalidated:0,failed:0});
   expect(run(parentless,elements.map(d=>d.id===parser?{...d,status:'draft'}:d)).some(f=>f.message.includes('0 parents'))).toBe(true);
   const reversal=[edge('REL-1',crm,imp,'2026-01-01','2026-04-15'),
    edge('REL-2',imp,parser,'2026-01-01','2026-04-15'),
