@@ -239,10 +239,24 @@ export function checkElementHygiene(input: RepoModelInput, findings: RepoFinding
 
 function checkComposition(input: RepoModelInput, findings: RepoFinding[]): void {
   const day = (v: string) => Date.parse(v) / 86400000;
-  const window = (d: Record<string, unknown>) => isoDate(d.valid_from) && (d.valid_to === null || isoDate(d.valid_to))
-    ? { start: day(d.valid_from), end: d.valid_to === null ? Infinity : day(d.valid_to) } : undefined;
+  const window = (d: Record<string, unknown>) => (d.valid_from === null || isoDate(d.valid_from)) && (d.valid_to === null || isoDate(d.valid_to))
+    ? { start: day(d.valid_from === null ? '0001-01-01' : d.valid_from), end: d.valid_to === null ? Infinity : day(d.valid_to) } : undefined;
   const admitted = (d: Record<string, unknown>) => d.zone === 'canon' && (d.admission_state === undefined || d.admission_state === 'active');
   const nodes = new Map(input.elements.filter(d => d.data && admitted(d.data)).map(d => [docId(d), d]));
+  // Resolve migration bridges before comparing ownership identities. Ambiguous
+  // aliases never select an arbitrary endpoint; live IDs retain precedence.
+  const aliases = new Map<string, string | null>();
+  for (const [id, doc] of nodes) {
+    if (!id || !Array.isArray(doc.data?.former_ids)) continue;
+    for (const alias of doc.data.former_ids) {
+      if (typeof alias !== 'string' || nodes.has(alias)) continue;
+      aliases.set(alias, aliases.has(alias) ? null : id);
+    }
+  }
+  const canonical = (value: unknown): string => {
+    if (typeof value !== 'string') return '';
+    return nodes.has(value) ? value : aliases.get(value) ?? '';
+  };
   const edges: Array<{ from: string; to: string; id: string; start: number; end: number }> = [];
   const report = (code: string, file: string, ids: string[], rels: string[], at: number, expected: string, actual: string) => findings.push({
     scope: 'repo', id: ids[0] ?? '', ruleId: code,
@@ -251,7 +265,7 @@ function checkComposition(input: RepoModelInput, findings: RepoFinding[]): void 
   for (const doc of input.relations) {
     const d = doc.data;
     if (!d || d.type !== 'composition' || !admitted(d)) continue;
-    const from = typeof d.from === 'string' ? d.from : '', to = typeof d.to === 'string' ? d.to : '';
+    const from = canonical(d.from), to = canonical(d.to);
     const a = nodes.get(from)?.data, b = nodes.get(to)?.data, w = window(d), id = docId(doc) ?? doc.path;
     if (!a || !b || !['application', 'application-component'].includes(String(a.notation)) || b.notation !== 'application-component') {
       report('REL-002', doc.path, [from, to], [id], w?.start ?? 0, 'admitted typed endpoints', 'unresolved or wrong TYPE');
