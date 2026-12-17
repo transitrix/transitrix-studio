@@ -34,6 +34,7 @@ export async function newApplicationComponentCommand(): Promise<void> {
   if (readMethodologyVersion(root) !== 'application-composition-contract-1') throw new Error('Explicit candidate manifest selection required.');
   const common = await promptCommonFields(root, 'Application Component', 'Canonical component ID', 'APPLICATION_COMPONENT-1');
   if (!common) return;
+  if (!common.name || !isIsoDate(common.validFrom)) throw new Error('Component name and calendar date are required.');
   if (!/^APPLICATION_COMPONENT-(?:[A-Za-z0-9]+-)*[1-9][0-9]*$/.test(common.id) || collectExistingCanonIds(root).has(common.id)) throw new Error('Invalid or duplicate component ID.');
   const folder = path.join(root, 'canon/elements/03_application/application-components');
   const file = path.join(folder, `${common.id}.yaml`);
