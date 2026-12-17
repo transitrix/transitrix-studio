@@ -279,7 +279,13 @@ function checkComposition(input: RepoModelInput, findings: RepoFinding[]): void 
       continue;
     }
     const aw = window(a), bw = window(b);
-    if (!w || !aw || !bw || w.start > w.end) continue;
+    if (!w || !aw || !bw || w.start > w.end || aw.start > aw.end || bw.start > bw.end) {
+      findings.push({ scope: 'repo', id, ruleId: 'SCHEMA_INVALID',
+        message: `${doc.path}: composition.valid_from/valid_to: expected valid ordered relation and endpoint lifetimes; actual ${JSON.stringify({
+          relation: [d.valid_from, d.valid_to], from: [a.valid_from, a.valid_to], to: [b.valid_from, b.valid_to],
+        })}; affected IDs ${JSON.stringify([from, to])}; REL IDs ${JSON.stringify([id])}; witness invalid lifetime.` });
+      continue;
+    }
     if (w.start < aw.start || w.start < bw.start || w.end > aw.end || w.end > bw.end) {
       report('REL-003', doc.path, [from, to], [id], w.start, 'entire window contained in endpoint lifetimes', 'outside endpoint lifetime');
       continue;
@@ -298,7 +304,13 @@ function checkComposition(input: RepoModelInput, findings: RepoFinding[]): void 
   for (const [id, doc] of nodes) {
     if (!id || id.split('-')[0] !== 'APPLICATION_COMPONENT' || !doc.data) continue;
     const w = window(doc.data);
-    if (!w || w.start > w.end) continue;
+    if (!w || w.start > w.end) {
+      findings.push({ scope: 'repo', id, ruleId: 'SCHEMA_INVALID',
+        message: `${doc.path}: composition.valid_from/valid_to: expected valid ordered component lifetime; actual ${JSON.stringify([
+          doc.data.valid_from, doc.data.valid_to,
+        ])}; affected IDs ${JSON.stringify([id])}; REL IDs ${JSON.stringify((incomingById.get(id) ?? []).map(e => e.id))}; witness invalid lifetime.` });
+      continue;
+    }
     const incoming = incomingById.get(id) ?? [];
     const points = new Set([w.start, ...incoming.map(e => e.start), ...incoming.filter(e => Number.isFinite(e.end)).map(e => e.end + 1)]);
     for (const at of [...points].sort((a, b) => a - b)) {

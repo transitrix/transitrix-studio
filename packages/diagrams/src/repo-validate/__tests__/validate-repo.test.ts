@@ -28,6 +28,22 @@ describe('candidate composition common-date cycles', () => {
   }
   const cycles = (m: RepoModelInput) => validateRepoModel(m).filter(f => f.message.includes('expected acyclic ownership'));
 
+  it.each(['relation', 'source', 'target'])('reports invalid %s windows rather than silently skipping them', owner => {
+    for (const invalid of ['2026-02-30', '2025-12-31']) {
+      const m = model(2);
+      edge(m, 1, 2);
+      const doc = owner === 'relation' ? m.relations[0] : m.elements[owner === 'source' ? 0 : 1];
+      doc.data!.valid_to = invalid;
+      const findings = validateRepoModel(m);
+      expect(findings).toContainEqual(expect.objectContaining({
+        ruleId: 'SCHEMA_INVALID',
+        message: expect.stringContaining('expected valid ordered relation and endpoint lifetimes'),
+      }));
+      const diagnostic = findings.find(f => f.message.includes('expected valid ordered relation'))!;
+      for (const id of ['APPLICATION_COMPONENT-1', 'APPLICATION_COMPONENT-2', 'REL-1']) expect(diagnostic.message).toContain(id);
+    }
+  });
+
   it.each(['admitted_at', 'admitted_by', 'gate_checks'])('rejects endpoints missing %s', field => {
     const m = model(2);
     edge(m, 1, 2);
