@@ -318,7 +318,11 @@ function checkComposition(input: RepoModelInput, findings: RepoFinding[]): void 
       const parents = incoming.filter(e => e.start <= at && at <= e.end);
       if (parents.length !== 1) {
         const evidence = parents.length ? parents : incoming;
-        report('SCHEMA_INVALID', doc.path, [id, ...evidence.map(e => e.from)], evidence.map(e => e.id), at, 'exactly one parent throughout lifetime', `${parents.length} parents`);
+        const next = [...points].filter(p => p > at).sort((a, b) => a - b)[0];
+        const end = Math.min(w.end, next === undefined ? Infinity : next - 1);
+        const endText = Number.isFinite(end) ? new Date(end * 86400000).toISOString().slice(0, 10) : 'unbounded';
+        const interval = `[${new Date(at * 86400000).toISOString().slice(0, 10)}, ${endText}]`;
+        report('SCHEMA_INVALID', doc.path, [id, ...evidence.map(e => e.from)], evidence.map(e => e.id), at, 'exactly one parent throughout lifetime', `${parents.length} parents throughout ${interval}`);
       }
     }
   }
