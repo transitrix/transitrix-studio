@@ -87,6 +87,13 @@ describe('actual repository coverage dispatch', () => {
    expect.objectContaining({ruleId:'REL-003',message:expect.stringContaining(imp)}));
   expect(run(baseline.filter(d=>d.id!=='REL-3')).some(f=>f.message.includes(parser)&&f.message.includes('2026-01-01'))).toBe(true);
   expect(run([...baseline,edge('REL-4',crm,imp)]).some(f=>f.message.includes('2 parents'))).toBe(true);
+  const duplicate = run([...baseline, edge('REL-99', crm, imp, '2026-01-01', '2026-04-15')])
+   .find(f => f.message.includes('actual 2 parents'));
+  expect(duplicate).toMatchObject({ruleId:'SCHEMA_INVALID'});
+  for (const value of [crm, imp, 'REL-1', 'REL-99', '2026-01-01', 'composition.parent_coverage']) {
+   expect(duplicate!.message).toContain(value);
+  }
+  expect(duplicate!.message).not.toContain('REL-2');
   expect(run(baseline,elements.map(d=>d.id===crm?{...d,admission_state:'proposed'}:d)).some(f=>f.ruleId==='REL-002')).toBe(true);
   const parentless=baseline.filter(d=>d.id!=='REL-3');
   const { admitted_at, admitted_by, ...proposalEnvelope } = envelope;
