@@ -60,6 +60,7 @@ describe('actual repository coverage dispatch', () => {
  it('checks transfer, nesting and temporal mutations through repository validation', () => {
   const crm='APPLICATION-CRM-1', ops='APPLICATION-OPERATIONS-1';
   const imp='APPLICATION_COMPONENT-IMPORT-1', parser='APPLICATION_COMPONENT-PARSER-1';
+  const dedup='APPLICATION_COMPONENT-DEDUPLICATION-1';
   const elements = [crm,ops,imp,parser].map(id => ({...envelope,id,
    notation:id.startsWith('APPLICATION_COMPONENT-')?'application-component':'application'}));
   const edge = (id:string, from:string, to:string, valid_from='2026-01-01', valid_to:string|null=null) =>
@@ -73,6 +74,8 @@ describe('actual repository coverage dispatch', () => {
    return repo(files).canon;
   };
   expect(run(baseline)).toEqual([]);
+  expect(run([...baseline,edge('REL-4',crm,dedup)],
+   [...elements,{...envelope,id:dedup,notation:'application-component'}])).toEqual([]);
   for(const [start,witness,count] of [['2026-04-15','2026-04-15',2],['2026-04-17','2026-04-16',0]] as const) {
    const findings=run(baseline.map(d=>d.id==='REL-2'?{...d,valid_from:start}:d));
    const failure=findings.find(f=>f.message.includes(`actual ${count} parents`))!;
