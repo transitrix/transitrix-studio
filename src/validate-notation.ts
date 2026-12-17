@@ -51,9 +51,7 @@ VALIDATORS['application-component'] = (data, options = {}) => {
 };
 
 /** Notation field values the CLI can validate per file. */
-export const FILE_VALIDATABLE_NOTATIONS: readonly string[] = VALIDATOR_REGISTRATIONS.map(
-  (r) => r.notation,
-);
+export const FILE_VALIDATABLE_NOTATIONS: readonly string[] = Object.keys(VALIDATORS);
 
 /** View notations whose on-disk suffix is `.<notation>.transitrix.yaml`.
  *  Element notations (requirement, constraint, assertion) use typed-id filenames instead. */

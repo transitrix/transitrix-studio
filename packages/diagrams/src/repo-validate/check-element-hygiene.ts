@@ -285,7 +285,11 @@ function checkComposition(input: RepoModelInput, findings: RepoFinding[]): void 
     if (!d || d.type !== 'composition' || !admitted(d)) continue;
     const from = canonical(d.from), to = canonical(d.to);
     const a = nodes.get(from)?.data, b = nodes.get(to)?.data, w = window(d), id = docId(doc) ?? doc.path;
-    if (!a || !b || !['APPLICATION', 'APPLICATION_COMPONENT'].includes(from.split('-')[0]) || to.split('-')[0] !== 'APPLICATION_COMPONENT') {
+    const typed = (identity: string, data: Record<string, unknown> | undefined) =>
+      data?.notation === (identity.startsWith('APPLICATION_COMPONENT-') ? 'application-component' : 'application');
+    if (!a || !b || !['APPLICATION', 'APPLICATION_COMPONENT'].includes(from.split('-')[0])
+      || to.split('-')[0] !== 'APPLICATION_COMPONENT'
+      || !typed(from, a) || !typed(to, b)) {
       report('REL-002', doc.path, [from || String(d.from), to || String(d.to)], [id], w?.start ?? 0, 'admitted typed endpoints', 'unresolved or wrong TYPE');
       continue;
     }

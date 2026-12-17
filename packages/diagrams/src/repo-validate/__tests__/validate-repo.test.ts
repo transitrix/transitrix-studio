@@ -28,6 +28,18 @@ describe('candidate composition common-date cycles', () => {
   }
   const cycles = (m: RepoModelInput) => validateRepoModel(m).filter(f => f.message.includes('expected acyclic ownership'));
 
+  it.each([0, 1])('rejects a prefix-only typed endpoint at index %s', index => {
+    const m = model(2);
+    edge(m, 1, 2);
+    m.elements[index].data!.notation = 'role';
+    const findings = validateRepoModel(m);
+    expect(findings).toContainEqual(expect.objectContaining({
+      ruleId: 'REL-002', message: expect.stringContaining('expected admitted typed endpoints'),
+    }));
+    expect(findings.some(f => f.ruleId === 'REL-003')).toBe(false);
+    expect(cycles(m)).toEqual([]);
+  });
+
   it.each([0, 1])('rejects ambiguous endpoint %s in either order', index => {
     const m = model(2);
     edge(m, 1, 2);
