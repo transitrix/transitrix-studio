@@ -1,5 +1,12 @@
 # Transitrix Studio — changelog
 
+## 3.11.0 — 2026-12-18
+
+- Add application component authoring and temporal composition validation with the explicit `application-composition-contract-1` manifest selection.
+- Restore Process Blueprint PNG export and browser Blocks previews.
+- Add standalone organization validation and browser-local BPMN compilation.
+- The release candidate includes CLI 2.14.0 and diagrams 1.18.0. Final packaged qualification and publication are tracked separately.
+
 ## 3.10.0 — 2026-11-08
 
 - Adds relation-file conformance validation and enforces the existing actor identity boundary. Reporting graph checks remain separate.

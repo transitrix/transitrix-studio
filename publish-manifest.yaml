@@ -80,6 +80,7 @@ published:
   - docs/notation.md
   - docs/repo-layout.md
   - docs/releases/3.10.0-compatibility.md
+  - docs/releases/3.11.0-compatibility.md
   - docs/requirement-advisories.md
   - docs/validation.md
   - extension/.vscodeignore
