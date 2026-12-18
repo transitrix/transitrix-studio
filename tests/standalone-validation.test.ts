@@ -57,6 +57,107 @@ function repo(files:Record<string,string>) {
  finally {rmSync(root,{recursive:true,force:true});}
 }
 describe('actual repository coverage dispatch', () => {
+ it('checks transfer, nesting and temporal mutations through repository validation', () => {
+  const crm='APPLICATION-CRM-1', ops='APPLICATION-OPERATIONS-1';
+  const imp='APPLICATION_COMPONENT-IMPORT-1', parser='APPLICATION_COMPONENT-PARSER-1';
+  const dedup='APPLICATION_COMPONENT-DEDUPLICATION-1';
+  const elements = [crm,ops,imp,parser].map(id => ({...envelope,id,
+   notation:id.startsWith('APPLICATION_COMPONENT-')?'application-component':'application'}));
+  const edge = (id:string, from:string, to:string, valid_from='2026-01-01', valid_to:string|null=null) =>
+   ({...envelope,notation:'relation',id,type:'composition',from,to,valid_from,valid_to});
+  const baseline = [edge('REL-1',crm,imp,'2026-01-01','2026-04-15'),
+   edge('REL-2',ops,imp,'2026-04-16'),edge('REL-3',imp,parser)];
+  const run = (relations:Record<string,unknown>[], nodes:Record<string,unknown>[]=elements) => {
+   const files:Record<string,string>={'transitrix.yaml':'methodology_version: application-composition-contract-1\n'};
+   for(const d of nodes) files[`canon/elements/${d.id}.yaml`]=yaml.dump(d);
+   for(const d of relations) files[`canon/relations/${d.id}.yaml`]=yaml.dump(d);
+   return repo(files).canon;
+  };
+  expect(run(baseline)).toEqual([]);
+  expect(run([...baseline,edge('REL-4',crm,dedup)],
+   [...elements,{...envelope,id:dedup,notation:'application-component'}])).toEqual([]);
+  for(const [start,witness,count] of [['2026-04-15','2026-04-15',2],['2026-04-17','2026-04-16',0]] as const) {
+   const findings=run(baseline.map(d=>d.id==='REL-2'?{...d,valid_from:start}:d));
+   const failure=findings.find(f=>f.message.includes(`actual ${count} parents`))!;
+   expect(failure.ruleId).toBe('SCHEMA_INVALID');
+   for(const value of [imp,'REL-1','REL-2',witness,'composition.parent_coverage']) expect(failure.message).toContain(value);
+  }
+  for(const target of ['APPLICATION_COMPONENT-MISSING-1',crm]) {
+   expect(run([{...baseline[0],to:target},...baseline.slice(1)])).toContainEqual(
+    expect.objectContaining({ruleId:'REL-002',message:expect.stringContaining(target)}));
+  }
+  expect(run(baseline,elements.map(d=>d.id===imp?{...d,valid_to:'2026-04-14'}:d))).toContainEqual(
+   expect.objectContaining({ruleId:'REL-003',message:expect.stringContaining(imp)}));
+  expect(run(baseline.filter(d=>d.id!=='REL-3')).some(f=>f.message.includes(parser)&&f.message.includes('2026-01-01'))).toBe(true);
+  expect(run([...baseline,edge('REL-4',crm,imp)]).some(f=>f.message.includes('2 parents'))).toBe(true);
+  const duplicate = run([...baseline, edge('REL-99', crm, imp, '2026-01-01', '2026-04-15')])
+   .find(f => f.message.includes('actual 2 parents'));
+  expect(duplicate).toMatchObject({ruleId:'SCHEMA_INVALID'});
+  for (const value of [crm, imp, 'REL-1', 'REL-99', '2026-01-01', 'composition.parent_coverage']) {
+   expect(duplicate!.message).toContain(value);
+  }
+  expect(duplicate!.message).not.toContain('REL-2');
+  expect(run(baseline,elements.map(d=>d.id===crm?{...d,admission_state:'proposed'}:d)).some(f=>f.ruleId==='REL-002')).toBe(true);
+  const parentless=baseline.filter(d=>d.id!=='REL-3');
+  const { admitted_at, admitted_by, ...proposalEnvelope } = envelope;
+  const proposal = {...proposalEnvelope, notation:'application-component', id:parser,
+   admission_state:'proposed', proposed_at:'2026-01-01', proposed_by:'transitrix-studio',
+   gate_checks:{uniqueness:'pending_review', consistency:'pending_review', completeness:'pending_review'}};
+  const proposalResult = repo({
+   'transitrix.yaml':'methodology_version: application-composition-contract-1\n',
+   [`canon/elements/03_application/application-components/${parser}.yaml`]:yaml.dump(proposal),
+  });
+  expect(proposalResult.canon).toEqual([]);
+  for (const bucket of [proposalResult.views, proposalResult.compliance, proposalResult.codex]) {
+   expect(bucket.filter(f => f.severity === 'error')).toEqual([]);
+  }
+  expect(proposalResult.skipped).toEqual([]);
+  expect(proposalResult.coverage).toMatchObject({discovered:1,read:1,validated:1,unvalidated:0,failed:0});
+  expect(run(parentless,elements.map(d=>d.id===parser?{...d,status:'draft'}:d)).some(f=>f.message.includes('0 parents'))).toBe(true);
+  const reversal=[edge('REL-1',crm,imp,'2026-01-01','2026-04-15'),
+   edge('REL-2',imp,parser,'2026-01-01','2026-04-15'),
+   edge('REL-3',crm,parser,'2026-04-16'),edge('REL-4',parser,imp,'2026-04-16')];
+  expect(run(reversal)).toEqual([]);
+  for (const [label, nodes, relations, code, witness, ids, rels] of [
+   ['historical tail', elements.map(d=>d.id===imp?{...d,valid_from:null}:d), baseline, 'SCHEMA_INVALID', '0001-01-01', [imp], ['REL-1','REL-2']],
+   ['future tail', elements, baseline.map(d=>d.id==='REL-2'?{...d,valid_to:'2027-01-01'}:d), 'SCHEMA_INVALID', '2027-01-02', [imp], ['REL-1','REL-2']],
+   ['unbounded containment', elements, baseline.map(d=>d.id==='REL-1'?{...d,valid_from:null}:d), 'REL-003', '0001-01-01', [crm,imp], ['REL-1']],
+   ['self link', elements, baseline.map(d=>d.id==='REL-3'?{...d,from:parser}:d), 'SCHEMA_INVALID', '2026-01-01', [parser], ['REL-3']],
+  ] as const) {
+   const findings = run([...relations], [...nodes]);
+   const diagnostic = findings.find(f=>f.ruleId===code && f.message.includes(witness) && rels.every(id=>f.message.includes(id)));
+   expect(diagnostic, label).toBeDefined();
+   for (const id of ids) expect(diagnostic!.message, label).toContain(id);
+  }
+  const cycleNodes=[...elements,{...envelope,id:dedup,notation:'application-component'}];
+  const cycleEdges=[edge('REL-20',imp,parser),edge('REL-21',parser,dedup),edge('REL-22',dedup,imp)];
+  const cycle=run(cycleEdges,cycleNodes).find(f=>f.message.includes('expected acyclic ownership'))!;
+  for(const value of [imp,parser,dedup,'REL-20','REL-21','REL-22','2026-01-01']) expect(cycle.message).toContain(value);
+  const chain=Array.from({length:1100},(_,i)=>`APPLICATION_COMPONENT-DEEP-${i+1}`);
+  const deepNodes=[elements[0],...chain.map(id=>({...envelope,id,notation:'application-component'}))];
+  const deepEdges=chain.map((id,i)=>edge(`REL-DEEP-${i+1}`,i?chain[i-1]:crm,id));
+  expect(run(deepEdges,deepNodes)).toEqual([]);
+  const deepCycle=run(deepEdges.map((d,i)=>i?d:{...d,from:chain[chain.length-1]}),deepNodes)
+   .find(f=>f.message.includes('expected acyclic ownership'))!;
+  expect(deepCycle.message).toContain('2026-01-01');
+  for(const id of chain) expect(deepCycle.message).toContain(id);
+  for(const d of deepEdges) expect(deepCycle.message).toContain(d.id);
+ });
+
+ it('dispatches candidate components and retains unsupported-version coverage', () => {
+  const component = {...envelope, notation:'application-component', id:'APPLICATION_COMPONENT-IMPORT-1'};
+  const file = 'canon/elements/03_application/application-components/APPLICATION_COMPONENT-IMPORT-1.yaml';
+  const selected = {'transitrix.yaml':'methodology_version: application-composition-contract-1\n'};
+  const good = repo({...selected, [file]:yaml.dump(component)});
+  expect(good.coverage).toMatchObject({discovered:1, validated:1, unvalidated:0});
+  expect(good.views.filter(f => f.severity === 'error')).toEqual([]);
+  const bad = repo({...selected, [file]:yaml.dump({...component, parent:'APPLICATION-CRM-1'})});
+  expect(bad.views).toContainEqual(expect.objectContaining({file, ruleId:'SCHEMA_INVALID', severity:'error'}));
+  const unselected = repo({[file]:yaml.dump(component)});
+  expect(unselected.coverage).toMatchObject({discovered:1, validated:0, unvalidated:1});
+  expect(unselected.skipped).toContainEqual({file, notation:'application-component'});
+  expect(unselected.views).toContainEqual(expect.objectContaining({file, ruleId:'NOTATION-SKIP-001'}));
+ });
  it('isolates nested catalogues and independent validation runs', () => {
   const one = yaml.dump(examples.organization);
   const two = yaml.dump({...examples.organization,id:'ORGANIZATION-2'});

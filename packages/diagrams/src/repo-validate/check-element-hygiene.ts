@@ -61,6 +61,7 @@
 
 import { docId } from './validate-repo.js';
 import type { RepoDoc, RepoFinding, RepoModelInput } from './types.js';
+import { isoDate } from '../standalone/validate.js';
 
 const PScope: RepoFinding['scope'] = 'repo';
 
@@ -233,4 +234,151 @@ function checkActionElements(elements: RepoDoc[], findings: RepoFinding[]): void
 export function checkElementHygiene(input: RepoModelInput, findings: RepoFinding[]): void {
   checkGoalElements(input.elements, findings);
   checkActionElements(input.elements, findings);
+  if (input.methodologyVersion === 'application-composition-contract-1') checkComposition(input, findings);
+}
+
+function checkComposition(input: RepoModelInput, findings: RepoFinding[]): void {
+  const day = (v: string) => Date.parse(v) / 86400000;
+  const window = (d: Record<string, unknown>) => (d.valid_from === null || isoDate(d.valid_from)) && (d.valid_to === null || isoDate(d.valid_to))
+    ? { start: day(d.valid_from === null ? '0001-01-01' : d.valid_from), end: d.valid_to === null ? Infinity : day(d.valid_to) } : undefined;
+  const admitted = (d: Record<string, unknown>) => d.zone === 'canon'
+    && (d.admission_state === undefined || d.admission_state === 'active')
+    && isoDate(d.admitted_at)
+    && typeof d.admitted_by === 'string' && d.admitted_by.trim().length > 0
+    && !!d.gate_checks && typeof d.gate_checks === 'object' && !Array.isArray(d.gate_checks)
+    && ['uniqueness', 'consistency', 'completeness'].every(k =>
+      (d.gate_checks as Record<string, unknown>)[k] === 'pass')
+    && Object.values(d.gate_checks).every(v => v === 'pass');
+  // Never select a conflicting identity/lifetime by document order.
+  const counts = new Map<string, number>();
+  for (const doc of input.elements) {
+    const id = docId(doc);
+    if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  const ambiguous = new Set([...counts].filter(([, count]) => count > 1).map(([id]) => id));
+  const nodes = new Map(input.elements.filter(d => {
+    const id = docId(d);
+    return id && !ambiguous.has(id) && d.data && admitted(d.data);
+  }).map(d => [docId(d), d]));
+  // Resolve migration bridges before comparing ownership identities. Ambiguous
+  // aliases never select an arbitrary endpoint; live IDs retain precedence.
+  const aliases = new Map<string, string | null>();
+  for (const [id, doc] of nodes) {
+    if (!id || !Array.isArray(doc.data?.former_ids)) continue;
+    for (const alias of doc.data.former_ids) {
+      if (typeof alias !== 'string' || counts.has(alias)) continue;
+      aliases.set(alias, aliases.has(alias) ? null : id);
+    }
+  }
+  const canonical = (value: unknown): string => {
+    if (typeof value !== 'string') return '';
+    if (ambiguous.has(value)) return '';
+    return nodes.has(value) ? value : aliases.get(value) ?? '';
+  };
+  const edges: Array<{ from: string; to: string; id: string; start: number; end: number }> = [];
+  const report = (code: string, file: string, ids: string[], rels: string[], at: number, expected: string, actual: string) => findings.push({
+    scope: 'repo', id: ids[0] ?? '', ruleId: code,
+    message: `${file}: ${code === 'REL-002' ? 'composition.from/to' : code === 'REL-003' ? 'composition.valid_from/valid_to' : 'composition.parent_coverage'}: expected ${expected}; actual ${actual}; affected IDs ${JSON.stringify(ids)}; REL IDs ${JSON.stringify(rels)}; witness ${new Date(at * 86400000).toISOString().slice(0, 10)}.`,
+  });
+  for (const doc of input.relations) {
+    const d = doc.data;
+    if (!d || d.type !== 'composition' || !admitted(d)) continue;
+    const from = canonical(d.from), to = canonical(d.to);
+    const a = nodes.get(from)?.data, b = nodes.get(to)?.data, w = window(d), id = docId(doc) ?? doc.path;
+    const typed = (identity: string, data: Record<string, unknown> | undefined) =>
+      data?.notation === (identity.startsWith('APPLICATION_COMPONENT-') ? 'application-component' : 'application');
+    if (!a || !b || !['APPLICATION', 'APPLICATION_COMPONENT'].includes(from.split('-')[0])
+      || to.split('-')[0] !== 'APPLICATION_COMPONENT'
+      || !typed(from, a) || !typed(to, b)) {
+      report('REL-002', doc.path, [from || String(d.from), to || String(d.to)], [id], w?.start ?? 0, 'admitted typed endpoints', 'unresolved or wrong TYPE');
+      continue;
+    }
+    const aw = window(a), bw = window(b);
+    if (!w || !aw || !bw || w.start > w.end || aw.start > aw.end || bw.start > bw.end) {
+      findings.push({ scope: 'repo', id, ruleId: 'SCHEMA_INVALID',
+        message: `${doc.path}: composition.valid_from/valid_to: expected valid ordered relation and endpoint lifetimes; actual ${JSON.stringify({
+          relation: [d.valid_from, d.valid_to], from: [a.valid_from, a.valid_to], to: [b.valid_from, b.valid_to],
+        })}; affected IDs ${JSON.stringify([from, to])}; REL IDs ${JSON.stringify([id])}; witness invalid lifetime.` });
+      continue;
+    }
+    if (w.start < aw.start || w.start < bw.start || w.end > aw.end || w.end > bw.end) {
+      report('REL-003', doc.path, [from, to], [id], w.start, 'entire window contained in endpoint lifetimes', 'outside endpoint lifetime');
+      continue;
+    }
+    edges.push({ ...w, from, to, id });
+  }
+  // Index once: scanning every edge for every component makes a deep,
+  // otherwise valid catalogue quadratic before cycle traversal even starts.
+  // Keep all edges (including duplicates) so ownership evidence is unchanged.
+  const incomingById = new Map<string, typeof edges>();
+  for (const edge of edges) {
+    const incoming = incomingById.get(edge.to) ?? [];
+    incoming.push(edge);
+    incomingById.set(edge.to, incoming);
+  }
+  for (const [id, doc] of nodes) {
+    if (!id || id.split('-')[0] !== 'APPLICATION_COMPONENT' || !doc.data) continue;
+    const w = window(doc.data);
+    if (!w || w.start > w.end) {
+      findings.push({ scope: 'repo', id, ruleId: 'SCHEMA_INVALID',
+        message: `${doc.path}: composition.valid_from/valid_to: expected valid ordered component lifetime; actual ${JSON.stringify([
+          doc.data.valid_from, doc.data.valid_to,
+        ])}; affected IDs ${JSON.stringify([id])}; REL IDs ${JSON.stringify((incomingById.get(id) ?? []).map(e => e.id))}; witness invalid lifetime.` });
+      continue;
+    }
+    const incoming = incomingById.get(id) ?? [];
+    const points = new Set([w.start, ...incoming.map(e => e.start), ...incoming.filter(e => Number.isFinite(e.end)).map(e => e.end + 1)]);
+    for (const at of [...points].sort((a, b) => a - b)) {
+      if (at < w.start || at > w.end) continue;
+      const parents = incoming.filter(e => e.start <= at && at <= e.end);
+      if (parents.length !== 1) {
+        const evidence = parents.length ? parents : incoming;
+        const next = [...points].filter(p => p > at).sort((a, b) => a - b)[0];
+        const end = Math.min(w.end, next === undefined ? Infinity : next - 1);
+        const endText = Number.isFinite(end) ? new Date(end * 86400000).toISOString().slice(0, 10) : 'unbounded';
+        const interval = `[${new Date(at * 86400000).toISOString().slice(0, 10)}, ${endText}]`;
+        report('SCHEMA_INVALID', doc.path, [id, ...evidence.map(e => e.from)], evidence.map(e => e.id), at, 'exactly one parent throughout lifetime', `${parents.length} parents throughout ${interval}`);
+      }
+    }
+  }
+  // The active graph changes only at interval boundaries. Checking each start
+  // therefore detects common-date cycles without rejecting historical reversal.
+  // Iterative DFS keeps deeply nested valid catalogues off the JS call stack.
+  for (const at of [...new Set(edges.map(e => e.start))].sort((a, b) => a - b)) {
+    const adjacency = new Map<string, typeof edges>();
+    for (const edge of edges) {
+      if (edge.start > at || edge.end < at) continue;
+      const outgoing = adjacency.get(edge.from) ?? [];
+      outgoing.push(edge);
+      adjacency.set(edge.from, outgoing);
+    }
+    const finished = new Set<string>();
+    for (const root of adjacency.keys()) {
+      if (finished.has(root)) continue;
+      const path = [root], rels: string[] = [];
+      const positions = new Map([[root, 0]]);
+      const stack = [{ node: root, next: 0 }];
+      while (stack.length) {
+        const frame = stack[stack.length - 1];
+        const edge = adjacency.get(frame.node)?.[frame.next++];
+        if (!edge) {
+          finished.add(frame.node);
+          positions.delete(frame.node);
+          stack.pop();
+          path.pop();
+          if (rels.length) rels.pop();
+        } else if (positions.has(edge.to)) {
+          const start = positions.get(edge.to)!;
+          const ids = path.slice(start), evidence = [...rels.slice(start), edge.id];
+          findings.push({ scope: 'repo', id: edge.id, ruleId: 'SCHEMA_INVALID',
+            message: `${input.relations.find(d => docId(d) === edge.id)?.path ?? edge.id}: composition.from/to: expected acyclic ownership; actual cycle; affected IDs ${JSON.stringify(ids)}; REL IDs ${JSON.stringify(evidence)}; witness ${new Date(at * 86400000).toISOString().slice(0, 10)}.` });
+        } else if (!finished.has(edge.to)) {
+          positions.set(edge.to, path.length);
+          path.push(edge.to);
+          rels.push(edge.id);
+          stack.push({ node: edge.to, next: 0 });
+        }
+      }
+    }
+  }
 }

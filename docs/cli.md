@@ -126,6 +126,15 @@ Two commands supply it:
 The VS Code extension's **New … Element** commands take the third path and use
 the same defaults; see [`extension/README.md`](../extension/README.md).
 
+### Candidate component authoring in Studio
+
+In the VS Code command palette, run **New Goal Element** and select
+**Application Component** in **New Transitrix Element**. This path requires
+`methodology_version: application-composition-contract-1` in `transitrix.yaml`.
+It writes `canon/elements/03_application/application-components/<ID>.yaml`
+as a proposal with pending review checks, not as admitted canon. Parent transfer
+is authored in separate composition REL files; the component ID and file stay put.
+
 ### The defaults, and how to override them
 
 | Field | Default | Override |

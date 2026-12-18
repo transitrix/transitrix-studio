@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   collectExistingCanonIds,
@@ -15,6 +15,46 @@ import {
 } from '../src/scaffold.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+const authoring = vi.hoisted(() => ({ root: '', opened: [] as string[] }));
+vi.mock('vscode', () => ({
+  workspace: {
+    get workspaceFolders() { return [{ uri: { fsPath: authoring.root } }]; },
+    openTextDocument: async (file: string) => { authoring.opened.push(file); return file; },
+  },
+  window: {
+    showQuickPick: async () => ({ label: 'Application Component' }),
+    showInputBox: async ({ title }: { title: string }) => title.endsWith(' — id') ? 'APPLICATION_COMPONENT-IMPORT-1'
+      : title.endsWith(' — name') ? 'Import' : title.endsWith(' — valid_from') ? '2026-01-01' : 'synthetic',
+    showTextDocument: async () => {},
+  },
+}));
+
+describe('Studio component authoring entry point', () => {
+  it('requires selection, creates a proposal and rejects catalogue collisions', async () => {
+    const { newGoalElementCommand } = await import('../extension/src/new-element-command.js');
+    const root = makeRepo();
+    authoring.root = root;
+    await expect(newGoalElementCommand()).rejects.toThrow('Explicit candidate manifest selection required');
+    writeFileSync(join(root, 'transitrix.yaml'), 'methodology_version: application-composition-contract-1\n');
+    await newGoalElementCommand();
+    const file = join(root, 'canon/elements/03_application/application-components/APPLICATION_COMPONENT-IMPORT-1.yaml');
+    expect(authoring.opened).toEqual([file]);
+    const before = readFileSync(file, 'utf8');
+    expect(before).toContain('admission_state: proposed');
+    expect(before).toContain('completeness: pending_review');
+    expect(before).not.toContain('admitted_by:');
+    mkdirSync(join(root, 'canon/relations'), { recursive: true });
+    writeFileSync(join(root, 'canon/relations/REL-1.yaml'), 'id: REL-1\ntype: composition\nfrom: APPLICATION-CRM-1\nto: APPLICATION_COMPONENT-IMPORT-1\nvalid_to: "2026-04-15"\n');
+    writeFileSync(join(root, 'canon/relations/REL-2.yaml'), 'id: REL-2\ntype: composition\nfrom: APPLICATION-OPERATIONS-1\nto: APPLICATION_COMPONENT-IMPORT-1\nvalid_from: "2026-04-16"\n');
+    expect(readFileSync(file, 'utf8')).toBe(before);
+    await expect(newGoalElementCommand()).rejects.toThrow('Invalid or duplicate component ID');
+    const other = makeRepo();
+    authoring.root = other;
+    writeFileSync(join(other, 'transitrix.yaml'), 'methodology_version: application-composition-contract-1\n');
+    writeCanonElement(other, 'elsewhere/collision.yaml', 'APPLICATION_COMPONENT-IMPORT-1');
+    await expect(newGoalElementCommand()).rejects.toThrow('Invalid or duplicate component ID');
+  });
+});
 const cliPath = join(__dirname, '..', 'dist', 'cli.js');
 
 function runCli(args: string[]): { status: number; stdout: string; stderr: string } {

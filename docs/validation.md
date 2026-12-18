@@ -1,5 +1,50 @@
 # BPMN 2.0 Validation Rules
 
+## Application composition candidate: qualification boundary
+
+HQ #1308 authorizes Application composition contract 1 as an unreleased,
+explicitly selected candidate, not as a change to the shipped default.
+The supplied handoff identifies these immutable inputs:
+
+| Input | Methodology commit | SHA-256 |
+|---|---|---|
+| `notations/CONTRACT.md` | `606f381a2f56561ff18018c45f9ccda35c186286` | `73d02b3015799f008d591f5be024e23e1ff18cfd0ca9782464f79d91725c4fbe` |
+| `notations/ELEMENT_PRIMITIVES.md` | `606f381a2f56561ff18018c45f9ccda35c186286` | `54c131bfd02e770f88cde32cbbf1657fb56ef816490597f2b19f153f53255d04` |
+| `notations/elements/17-relations.md` | `606f381a2f56561ff18018c45f9ccda35c186286` | `70ee71e75a259a95cddea43462364fd328beacfd9cc9d9b57ea7b223bb3e5123` |
+| `tools/tests/test_lint_encoding.py` | `7ff3de8d2335ebbf1606ac83104220ade453059b` | `abf4cac1878dc8ff829bb174030c405bcf997f159f356a890b15356000ca8499` |
+| `tools/lint.py` | `7ff3de8d2335ebbf1606ac83104220ade453059b` | `c29ee321871f292f5dc372b3eaa31a4b52788aa938f4ba4e5900b341f6a7643f` |
+
+These are supplied provenance pins, not evidence that Studio has executed or
+passed the conformance suite. The existing vocabulary pin and drift checks
+remain unchanged. Component authoring, temporal validation and independent
+review are not established by this documentation update. In particular,
+recognizing a component header or a composition kind alone must not be reported
+as enforcement of full-lifetime parent coverage or common-date cycle checks.
+
+### Implementation verification status
+
+Historical predecessor evidence (Journal 903) supersedes the pending account below:
+HEAD `45b33ec669919642c472c46ed1d8888f2c50146a`; sealed output SHA-256
+`6c3143c3ee390558b324881324fab0cb904857120322897d19b3c0e32c3bbcf0`.
+The checker verified all 11 local manifest files by blob, size and SHA-256.
+`npm test` and `npm run compile:extension` exited 0 on that predecessor.
+The pins above identify the supplied Methodology design and oracle inputs,
+not verified local bytes. Qualification remains incomplete: the permitted
+source inventory contains neither the local upstream packet nor its manifest,
+and this session provides source reading and patch-applicability checks only.
+It cannot execute hashing, builds, project-standard tests, Studio, or an
+independent reviewer. No Studio build identity or observed temporal run result
+is therefore asserted here. Patch applicability is not conformance evidence.
+Both repair findings remain open until an execution-capable qualification run
+records local hash comparisons, exact commands and outputs, tested source/build
+identity, and independent approval of that same candidate.
+
+Reproduction entry points are the Studio palette's **New Goal Element** →
+**Application Component**, and `transitrix validate --scope=repo --strict --json
+--root <fixture>`. Select the candidate manifest explicitly. The temporal tests
+in `tests/standalone-validation.test.ts` exercise April 15–17 transfer boundaries,
+nesting and negative mutations. Their observed run results remain pending.
+
 ## Overview
 
 The Transitrix Studio validator provides **3 layers of validation**:

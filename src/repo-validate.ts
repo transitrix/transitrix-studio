@@ -402,7 +402,7 @@ function completeRepoCoverage(
       } else if (swept || canonChecked || (file.startsWith('codex/') && notation === 'codex')) {
         record.status = 'validated';
       } else {
-        const standalone = VALIDATOR_REGISTRATIONS.find(r => r.notation === notation && !r.canonicalViewExtension);
+        const standalone = notation === 'application-component' || VALIDATOR_REGISTRATIONS.find(r => r.notation === notation && !r.canonicalViewExtension);
         if (standalone) {
           for (const finding of validateNotationDoc(notation, data, { catalog: ctx.catalog, documents, filePath: file, methodologyVersion: ctx.methodologyVersion }).findings) {
             result.views.push({ file, notation, ...finding });

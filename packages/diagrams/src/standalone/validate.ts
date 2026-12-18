@@ -17,17 +17,39 @@ export function validateStandalone(notation: string, input: unknown, options: St
   const requiredText = (key: string) => { if (!text(d[key])) fail(key, 'nonempty string', d[key]); };
   const optionalText = (key: string) => { if (key in d && !text(d[key])) fail(key, 'nonempty string', d[key]); };
   if (d.notation !== notation && !(field && d.notation === undefined && d.type === notation.toUpperCase())) fail('notation', notation, d.notation);
-  if (!(notation === 'capability' ? capabilityId(d.id) : isCanonicalIdOfType(d.id, notation.toUpperCase()))) fail('id', `${notation.toUpperCase()} canonical ID`, d.id);
+  if (!(notation === 'capability' ? capabilityId(d.id) : isCanonicalIdOfType(d.id, notation.toUpperCase().replace(/-/g, '_')))) fail('id', `${notation.toUpperCase()} canonical ID`, d.id);
   if (!field) requiredText('name'); else optionalText('name');
   if (d.zone !== (field ? 'field' : 'canon')) fail('zone', field ? 'field' : 'canon', d.zone);
+  const componentState = notation === 'application-component'
+    ? (d.admission_state === undefined ? 'active' : d.admission_state) : undefined;
+  if (componentState !== undefined && componentState !== 'active') {
+    if (!mapping(d.gate_checks)) fail('gate_checks', 'mapping of standard check outcomes', d.gate_checks);
+    else for (const key of ['uniqueness', 'consistency', 'completeness']) {
+      if (!text(d.gate_checks[key])) {
+        fail(`gate_checks.${key}`, 'nonempty check outcome', d.gate_checks[key]);
+      }
+    }
+    if (componentState !== 'proposed' && componentState !== 'rejected') {
+      fail('admission_state', 'active|proposed|rejected', componentState, 'ADMIT-001');
+    } else {
+      if (!isoDate(d.proposed_at) || !text(d.proposed_by)
+        || (componentState === 'proposed' && ('admitted_at' in d || 'admitted_by' in d))) {
+        fail('admission', 'proposal metadata; no admission metadata on proposed drafts', d, 'ADMIT-002');
+      }
+      if (componentState === 'rejected' && (!isoDate(d.rejected_at) || !text(d.rejected_by))) {
+        fail('admission', 'rejection date and reviewer', d, 'ADMIT-004');
+      }
+    }
+  } else {
   requiredText('admitted_by');
   if (!isoDate(d.admitted_at)) fail('admitted_at', 'ISO calendar date', d.admitted_at);
   if (!mapping(d.gate_checks)) fail('gate_checks', 'mapping', d.gate_checks);
   else for (const key of field ? ['provenance'] : ['uniqueness', 'consistency', 'completeness']) {
     if (!text(d.gate_checks[key])) fail(`gate_checks.${key}`, 'nonempty check outcome', d.gate_checks[key]);
   }
+  }
   if (!field) {
-    if (!isoDate(d.valid_from)) fail('valid_from', 'ISO calendar date', d.valid_from, 'LIFECYCLE-001');
+    if (!(notation === 'application-component' && d.valid_from === null) && !isoDate(d.valid_from)) fail('valid_from', 'ISO calendar date', d.valid_from, 'LIFECYCLE-001');
     if (!(d.valid_to === null || isoDate(d.valid_to))) fail('valid_to', 'ISO calendar date or null', d.valid_to, 'LIFECYCLE-002');
     if (isoDate(d.valid_from) && isoDate(d.valid_to) && d.valid_to < d.valid_from) fail('valid_to', 'date on or after valid_from', d.valid_to, 'LIFECYCLE-003');
   }
@@ -44,7 +66,10 @@ export function validateStandalone(notation: string, input: unknown, options: St
     values.forEach((v, i) => ref(`${key}[${i}]`, v, types));
   };
   optionalText('description');
-  if (notation === 'organization') {
+  if (notation === 'application-component') {
+    for (const key of ['parent', 'type']) if (key in d) fail(key, 'absent; ownership belongs in composition REL files, no subtype is defined', d[key]);
+    if (componentState === 'active' && mapping(d.gate_checks) && Object.values(d.gate_checks).some(v => v !== 'pass')) fail('gate_checks', 'passing admission checks', d.gate_checks, 'ADMIT-003');
+  } else if (notation === 'organization') {
     for (const key of ['mission', 'vision']) {
       if (key in d && typeof d[key] !== 'string') fail(key, 'string', d[key]);
     }
