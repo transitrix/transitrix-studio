@@ -2,9 +2,9 @@
 
 ## Application composition candidate: qualification boundary
 
-HQ #1308 authorizes Application composition contract 1 as an unreleased,
-explicitly selected candidate, not as a change to the shipped default.
-The supplied handoff identifies these immutable inputs:
+Application composition contract 1 is available with an explicitly selected
+candidate manifest. Its accepted Methodology inputs are pinned below. The
+existing vocabulary and drift policy continue to govern the default manifest.
 
 | Input | Methodology commit | SHA-256 |
 |---|---|---|
@@ -14,36 +14,30 @@ The supplied handoff identifies these immutable inputs:
 | `tools/tests/test_lint_encoding.py` | `7ff3de8d2335ebbf1606ac83104220ade453059b` | `abf4cac1878dc8ff829bb174030c405bcf997f159f356a890b15356000ca8499` |
 | `tools/lint.py` | `7ff3de8d2335ebbf1606ac83104220ade453059b` | `c29ee321871f292f5dc372b3eaa31a4b52788aa938f4ba4e5900b341f6a7643f` |
 
-These are supplied provenance pins, not evidence that Studio has executed or
-passed the conformance suite. The existing vocabulary pin and drift checks
-remain unchanged. Component authoring, temporal validation and independent
-review are not established by this documentation update. In particular,
-recognizing a component header or a composition kind alone must not be reported
-as enforcement of full-lifetime parent coverage or common-date cycle checks.
-
 ### Implementation verification status
 
-Historical predecessor evidence (Journal 903) supersedes the pending account below:
-HEAD `45b33ec669919642c472c46ed1d8888f2c50146a`; sealed output SHA-256
-`6c3143c3ee390558b324881324fab0cb904857120322897d19b3c0e32c3bbcf0`.
-The checker verified all 11 local manifest files by blob, size and SHA-256.
-`npm test` and `npm run compile:extension` exited 0 on that predecessor.
-The pins above identify the supplied Methodology design and oracle inputs,
-not verified local bytes. Qualification remains incomplete: the permitted
-source inventory contains neither the local upstream packet nor its manifest,
-and this session provides source reading and patch-applicability checks only.
-It cannot execute hashing, builds, project-standard tests, Studio, or an
-independent reviewer. No Studio build identity or observed temporal run result
-is therefore asserted here. Patch applicability is not conformance evidence.
-Both repair findings remain open until an execution-capable qualification run
-records local hash comparisons, exact commands and outputs, tested source/build
-identity, and independent approval of that same candidate.
+[PR #791](https://github.com/transitrix/transitrix-studio/pull/791) was
+independently reviewed at `f488f6c00e01adb5e32521b28de887a3b6b3ec75`.
+Qualification compared all 11 handoff files with their immutable manifest,
+including content SHA-256, size and Git blob identity. The project checker
+passed `npm test` and `npm run compile:extension`. Its CLI conformance evidence
+recorded the April 15–17 transfer boundary, nested ownership, and refusals for
+overlap and gap mutations. The PR merged at
+`99247831f2261f7a0136cdc9d70877b2b5f407c5`, and the
+[post-merge packaged UI and CLI check](https://github.com/transitrix/transitrix-studio/actions/runs/50271463798)
+passed 46 tests. Those observations are bound to the stated source revisions and
+do not establish qualification of a later release archive.
 
-Reproduction entry points are the Studio palette's **New Goal Element** →
-**Application Component**, and `transitrix validate --scope=repo --strict --json
---root <fixture>`. Select the candidate manifest explicitly. The temporal tests
-in `tests/standalone-validation.test.ts` exercise April 15–17 transfer boundaries,
-nesting and negative mutations. Their observed run results remain pending.
+Reproduce candidate registration from the Studio palette's
+**Transitrix: New Goal Element** and select **Application Component** in the
+**New Transitrix Element** picker. Select
+`methodology_version: application-composition-contract-1` in `transitrix.yaml`.
+For repository validation use
+`transitrix validate --scope=repo --strict --json --root <fixture>`.
+The temporal tests in `tests/standalone-validation.test.ts` and the repository
+validation suite exercise transfer boundaries, nesting and negative mutations.
+The explicit selection preserves the existing vocabulary pin. Full Methodology
+9.0.0 default support and joint consumer acceptance remain separate.
 
 ## Overview
 

@@ -1,5 +1,34 @@
 # Changelog
 
+## [3.11.0] — 2026-12-18
+
+### Added
+
+- Register application components and validate temporal composition, including parent transfers, nesting, gaps, overlaps, endpoint lifetimes and common-date cycles, with the explicit `application-composition-contract-1` manifest selection. (#791)
+- Validate standalone organization intent statements and aliases and expose the same checks in the CLI. (#773)
+
+- **Browser BPMN compiler.** Compile the Studio BPMN YAML format locally in a browser, preserving edited downloads and rejecting obsolete results.
+
+### Fixed
+
+- Restore Process Blueprint PNG export across preview rerenders. (#772)
+- Publish verified npm release archives using their explicit local file paths and the matching release-source checkout. (#755)
+
+- **JetBrains previews.** Resolve the separate Web Browser (JCEF) plugin on newer IDEs while retaining older platform loading, and report initialization failures without incorrectly claiming that JCEF is absent.
+- **Browser Blocks preview and UI build.** Use the shared native YAML validator and SVG renderer for nested blocks and grids, replace retired ASCII/Markdown samples, and remove the obsolete Blocks API middleware that prevented Vite from loading.
+
+### Changed
+
+- Renew the existing 22 vocabulary exceptions through the next review on December 22 UTC, with integrity and expiry checks retained. (#762, #788)
+- Link the Obsidian walkthrough and retain the independent Obsidian plugin release line. (#765)
+- Updated the development, rendering, testing and JetBrains dependencies. (#757, #758, #759, #760, #768, #769, #770, #735, #774, #775, #776, #777, #778, #780, #781, #784, #790)
+
+### Packages
+
+- `@transitrix/cli` 2.14.0 and `@transitrix/diagrams` 1.18.0 include the application composition and organization validation changes.
+
+Application composition is initially available with an explicitly selected contract. The existing vocabulary pin remains in use. See [compatibility and qualification](docs/releases/3.11.0-compatibility.md).
+
 ## [3.10.0] — 2026-11-08
 
 ### Added
