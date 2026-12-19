@@ -126,7 +126,7 @@ Two commands supply it:
 The VS Code extension's **New … Element** commands take the third path and use
 the same defaults; see [`extension/README.md`](../extension/README.md).
 
-### Candidate component authoring in Studio
+### Application Component authoring in Studio 3.11.0
 
 In the VS Code command palette, run **New Goal Element** and select
 **Application Component** in **New Transitrix Element**. This path requires
