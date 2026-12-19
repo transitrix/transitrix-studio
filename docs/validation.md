@@ -28,7 +28,7 @@ overlap and gap mutations. The PR merged at
 passed 46 tests. Those observations are bound to the stated source revisions and
 do not establish qualification of a later release archive.
 
-Reproduce candidate registration from the Studio palette's
+In Studio 3.11.0, register a component from the command palette with
 **Transitrix: New Goal Element** and select **Application Component** in the
 **New Transitrix Element** picker. Select
 `methodology_version: application-composition-contract-1` in `transitrix.yaml`.
