@@ -43,6 +43,6 @@
     "ajv-formats": "^3.0.1",
     "bpmn-moddle": "^10.1.0",
     "js-yaml": "^4.3.2",
-    "xmlbuilder2": "^4.0.3"
+    "xmlbuilder2": "^4.1.0"
   }
 }
