@@ -142,7 +142,7 @@ describe('actual repository coverage dispatch', () => {
   expect(deepCycle.message).toContain('2026-01-01');
   for(const id of chain) expect(deepCycle.message).toContain(id);
   for(const d of deepEdges) expect(deepCycle.message).toContain(d.id);
- });
+ }, 15_000); // Includes two 1,100-node filesystem-backed graph checks.
 
  it('dispatches candidate components and retains unsupported-version coverage', () => {
   const component = {...envelope, notation:'application-component', id:'APPLICATION_COMPONENT-IMPORT-1'};
