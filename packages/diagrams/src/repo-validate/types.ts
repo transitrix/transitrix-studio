@@ -76,6 +76,8 @@ export interface RepoDoc {
 export interface RepoModelInput {
   /** Catalogue manifest version; document spec_version never selects compatibility. */
   methodologyVersion?: string;
+  /** Explicit opt-in to the candidate temporal composition contract. */
+  compositionContract1?: boolean;
   /** Documents found under `canon/elements/**`. */
   elements: RepoDoc[];
   /** Documents found under `canon/relations/**`. */

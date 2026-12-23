@@ -130,7 +130,11 @@ the same defaults; see [`extension/README.md`](../extension/README.md).
 
 In the VS Code command palette, run **New Goal Element** and select
 **Application Component** in **New Transitrix Element**. This path requires
-`methodology_version: application-composition-contract-1` in `transitrix.yaml`.
+`application_composition_contract: 1` in `transitrix.yaml` on source builds
+with independent Composition selection, keeping the existing numeric
+`methodology_version` (for example, `9.0.0`). Studio 3.11.0 originally used
+`methodology_version: application-composition-contract-1`; that legacy
+selection remains accepted.
 It writes `canon/elements/03_application/application-components/<ID>.yaml`
 as a proposal with pending review checks, not as admitted canon. Parent transfer
 is authored in separate composition REL files; the component ID and file stay put.

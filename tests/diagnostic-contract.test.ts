@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
@@ -29,6 +29,44 @@ it('uses the manifest for both canonical and view ACTIONs, including file valida
     expect(repo.views.some(f => f.ruleId === 'ACTION-011')).toBe(version === '7.0.0');
     const file = validateNotationDoc('action', { notation: 'action', actions: [{ id: 'ACTION-1', score: -1 }] }, { filePath: join(root, 'views/actions.yaml') });
     expect(file.findings.some(f => f.ruleId === 'ACTION-011')).toBe(version === '7.0.0');
+  }
+});
+
+it('selects composition independently of the manifest version across validation entry points', () => {
+  const component = {
+    notation: 'application-component', id: 'APPLICATION_COMPONENT-IMPORT-1', name: 'Import',
+    zone: 'canon', admitted_at: '2026-01-01', admitted_by: 'synthetic',
+    gate_checks: { uniqueness: 'pass', consistency: 'pass', completeness: 'pass' },
+    valid_from: '2026-01-01', valid_to: null,
+  };
+  const componentFile = 'canon/elements/APPLICATION_COMPONENT-IMPORT-1.yaml';
+  const actionFile = 'views/actions.yaml';
+  const action = { notation: 'action', actions: [{ id: 'ACTION-1', name: 'Example', score: -1 }] };
+  const root = fixture({
+    'transitrix.yaml': 'methodology_version: 9.0.0\n',
+    [componentFile]: JSON.stringify(component),
+    'canon/elements/ACTION-1.yaml': 'notation: action\nid: ACTION-1\nname: Example\nscore: -1\n',
+    'canon/elements/GOAL-1.yaml': 'notation: goal\nid: GOAL-1\nname: Example\n',
+    [actionFile]: JSON.stringify(action),
+  });
+  const manifest = join(root, 'transitrix.yaml');
+  for (const version of ['4.0.0', '6.0.0', '9.0.0', 'application-composition-contract-1']) {
+    for (const optIn of ['', 'application_composition_contract: 2\n', 'application_composition_contract: 1\n']) {
+      writeFileSync(manifest, `methodology_version: ${version}\n${optIn}`);
+      const selected = version === 'application-composition-contract-1' || optIn.endsWith('1\n');
+      const currentActionRule = version === '9.0.0';
+      const result = runRepoValidate(root);
+      expect(result.canon.some(f => f.message.includes('composition.parent_coverage'))).toBe(selected);
+      expect(result.skipped.some(f => f.file === componentFile)).toBe(!selected);
+      expect(result.canon.some(f => f.ruleId === 'ACTION-011')).toBe(currentActionRule);
+      expect(result.views.some(f => f.file === actionFile && f.ruleId === 'ACTION-011')).toBe(currentActionRule);
+      expect(result.observations?.some(f => f.id === 'GOAL-1')).toBe(['6.0.0', '9.0.0'].includes(version));
+      const file = validateNotationDoc('action', action, { filePath: join(root, actionFile) });
+      expect(file.findings.some(f => f.ruleId === 'ACTION-011')).toBe(currentActionRule);
+      const standalone = validateNotationDoc('application-component', component, { filePath: join(root, componentFile) });
+      expect(standalone.findings.some(f => f.ruleId === 'NOTATION-SKIP-001')).toBe(!selected);
+      expect(readFileSync(manifest, 'utf8')).toBe(`methodology_version: ${version}\n${optIn}`);
+    }
   }
 });
 

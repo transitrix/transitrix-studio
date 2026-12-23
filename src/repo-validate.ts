@@ -1,7 +1,7 @@
 import { isoDate } from '@transitrix/diagrams/standalone/validate.js';
 import { resolveCapabilityAttributes } from '@transitrix/diagrams/capability-map/resolve-maturity.js';
 import { collectStrategyCoverageObservations } from '@transitrix/diagrams/repo-validate/check-strategy-chain.js';
-import { readMethodologyVersion } from './methodology-version.js';
+import { readMethodologySelection } from './methodology-version.js';
 // `transitrix validate --scope=repo` handler (vkgeorgia/transitrix-studio#141).
 //
 // Lives in its own module — separate from cli.ts — because it imports the
@@ -160,7 +160,7 @@ export function loadRepoModel(root: string): RepoModelInput {
   try {
     entries = modelPaths(root, 'canon').paths.map(p => path.relative('canon', p));
   } catch {
-    return { elements, relations, methodologyVersion: readMethodologyVersion(root) };
+    return { elements, relations, ...readMethodologySelection(root) };
   }
 
   for (const rel of entries) {
@@ -175,7 +175,7 @@ export function loadRepoModel(root: string): RepoModelInput {
     }
   }
 
-  return { elements, relations, methodologyVersion: readMethodologyVersion(root) };
+  return { elements, relations, ...readMethodologySelection(root) };
 }
 
 /** A per-file notation finding from sweeping canon/views/**
@@ -213,6 +213,7 @@ export interface RepoScopeResult {
 
 export interface RepoValidateContext {
   methodologyVersion?: string;
+  compositionContract1?: boolean;
   catalog: ComplianceScanResult['catalog'];
   complianceCanon: ComplianceScanResult['complianceCanon'];
   pathById: ComplianceScanResult['pathById'];
@@ -404,7 +405,7 @@ function completeRepoCoverage(
       } else {
         const standalone = notation === 'application-component' || VALIDATOR_REGISTRATIONS.find(r => r.notation === notation && !r.canonicalViewExtension);
         if (standalone) {
-          for (const finding of validateNotationDoc(notation, data, { catalog: ctx.catalog, documents, filePath: file, methodologyVersion: ctx.methodologyVersion }).findings) {
+          for (const finding of validateNotationDoc(notation, data, { catalog: ctx.catalog, documents, filePath: file, methodologyVersion: ctx.methodologyVersion, compositionContract1: ctx.compositionContract1 }).findings) {
             result.views.push({ file, notation, ...finding });
           }
           record.status = result.views.some(f => f.file === file && f.ruleId === 'NOTATION-SKIP-001') ? 'unvalidated' : 'validated';
@@ -462,7 +463,7 @@ export function buildRepoValidateContext(root: string): RepoValidateContext {
   const scan = buildComplianceScan(loadComplianceYamlDocs(root));
   return {
     catalog: scan.catalog,
-    methodologyVersion: readMethodologyVersion(root),
+    ...readMethodologySelection(root),
     complianceCanon: scan.complianceCanon,
     pathById: scan.pathById,
   };
@@ -754,6 +755,7 @@ export function runViewValidate(
     const validateOpts = {
       catalog: ctx?.catalog,
       methodologyVersion: ctx?.methodologyVersion,
+      compositionContract1: ctx?.compositionContract1,
       capabilityAttributes: notation === 'capability-map'
         ? resolveCapabilityAttributes(ensureRepoModel().elements.map(e => e.data),
           String((data as {capability_map?: {assessment_date?: unknown}})?.capability_map?.assessment_date ?? '')) : undefined,

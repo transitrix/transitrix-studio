@@ -31,7 +31,11 @@ do not establish qualification of a later release archive.
 In Studio 3.11.0, register a component from the command palette with
 **Transitrix: New Goal Element** and select **Application Component** in the
 **New Transitrix Element** picker. Select
-`methodology_version: application-composition-contract-1` in `transitrix.yaml`.
+`application_composition_contract: 1` in `transitrix.yaml` on source builds
+with independent Composition selection, keeping the existing numeric
+`methodology_version` (for example, `9.0.0`). Studio 3.11.0 originally used
+`methodology_version: application-composition-contract-1`; that legacy
+selection remains accepted.
 For repository validation use
 `transitrix validate --scope=repo --strict --json --root <fixture>`.
 The temporal tests in `tests/standalone-validation.test.ts` and the repository

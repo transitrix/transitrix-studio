@@ -30,8 +30,8 @@ export const NEW_APPLICATION_COMPONENT_COMMAND = 'transitrixStudio.newApplicatio
 export async function newApplicationComponentCommand(): Promise<void> {
   const root = resolveRoot();
   if (!root) return;
-  const { readMethodologyVersion } = await import('../../src/methodology-version.js');
-  if (readMethodologyVersion(root) !== 'application-composition-contract-1') throw new Error('Explicit candidate manifest selection required.');
+  const { readMethodologySelection } = await import('../../src/methodology-version.js');
+  if (!readMethodologySelection(root).compositionContract1) throw new Error('Explicit candidate manifest selection required.');
   const common = await promptCommonFields(root, 'Application Component', 'Canonical component ID', 'APPLICATION_COMPONENT-1');
   if (!common) return;
   if (!common.name || !isIsoDate(common.validFrom)) throw new Error('Component name and calendar date are required.');

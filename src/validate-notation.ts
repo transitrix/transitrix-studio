@@ -1,5 +1,5 @@
 import { dirname } from 'node:path';
-import { readMethodologyVersion } from './methodology-version.js';
+import { readMethodologySelection } from './methodology-version.js';
 // File-scope validation for diagram notations.
 // Group C (compliance suite): #518 Phase C1–C2.
 //
@@ -45,9 +45,9 @@ const VALIDATORS: Record<string, NotationValidator> = Object.fromEntries(
 // Candidate dispatch does not extend the discovered released registry.
 // Keep FILE_VALIDATABLE_NOTATIONS a faithful projection of that registry.
 const validateApplicationComponent: NotationValidator = (data, options = {}) => {
-  if (options.methodologyVersion !== 'application-composition-contract-1') return {
+  if (!options.compositionContract1 && options.methodologyVersion !== 'application-composition-contract-1') return {
     valid: true, errors: [], warnings: [{ code: 'NOTATION-SKIP-001',
-      message: 'application-component requires explicit application-composition-contract-1 selection; unvalidated.' }],
+      message: 'application-component requires explicit application_composition_contract: 1 selection; unvalidated.' }],
   };
   return validateStandalone('application-component', data, options);
 };
@@ -170,9 +170,12 @@ export function validateNotationDoc(
   const validator = notation === 'application-component'
     ? validateApplicationComponent
     : VALIDATORS[notation];
+  const selection = options.filePath && (options.methodologyVersion === undefined || options.compositionContract1 === undefined)
+    ? readMethodologySelection(dirname(options.filePath)) : undefined;
   const result = validator(data, {
     ...options,
-    methodologyVersion: options.methodologyVersion ?? (options.filePath ? readMethodologyVersion(dirname(options.filePath)) : undefined),
+    methodologyVersion: options.methodologyVersion ?? selection?.methodologyVersion,
+    compositionContract1: options.compositionContract1 ?? selection?.compositionContract1,
   });
   const findings: ValidationFinding[] = [
     ...result.errors.map(
