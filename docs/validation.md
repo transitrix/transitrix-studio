@@ -28,20 +28,23 @@ overlap and gap mutations. The PR merged at
 passed 46 tests. Those observations are bound to the stated source revisions and
 do not establish qualification of a later release archive.
 
-In Studio 3.11.0, register a component from the command palette with
+To register a component from the command palette, run
 **Transitrix: New Goal Element** and select **Application Component** in the
-**New Transitrix Element** picker. Select
-`application_composition_contract: 1` in `transitrix.yaml` on source builds
-with independent Composition selection, keeping the existing numeric
-`methodology_version` (for example, `9.0.0`). Studio 3.11.0 originally used
-`methodology_version: application-composition-contract-1`; that legacy
-selection remains accepted.
+**New Transitrix Element** picker. Enable the candidate in `transitrix.yaml`
+using the setting supported by your build:
+
+- **Released Studio 3.11.0:** use `methodology_version: application-composition-contract-1`.
+- **Builds with independent Composition selection:** set
+  `application_composition_contract: 1` and keep the numeric
+  `methodology_version` (for example, `9.0.0`). These builds still accept the
+  legacy setting.
+
 For repository validation use
 `transitrix validate --scope=repo --strict --json --root <fixture>`.
 The temporal tests in `tests/standalone-validation.test.ts` and the repository
 validation suite exercise transfer boundaries, nesting and negative mutations.
-The explicit selection preserves the existing vocabulary pin. Full Methodology
-9.0.0 default support and joint consumer acceptance remain separate.
+Using the independent setting preserves the numeric vocabulary pin. Full
+Methodology 9.0.0 default support and joint consumer acceptance remain separate.
 
 ## Overview
 
