@@ -1,5 +1,10 @@
 # Transitrix Studio — changelog
 
+## 3.12.0 — 2026-12-24
+
+- Enable Application Composition independently of the Methodology version with `application_composition_contract: 1`. The legacy contract selection remains supported.
+- Report unsupported relation types as unvalidated rather than counting them as validated.
+
 ## 3.11.0 — 2026-12-18
 
 - Add application component authoring and temporal composition validation with the explicit `application-composition-contract-1` manifest selection.
