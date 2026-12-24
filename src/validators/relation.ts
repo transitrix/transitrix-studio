@@ -13,6 +13,10 @@ const KINDS = new Set([
   'project_application', 'source_trace', 'serves', 'reports_to',
 ]);
 
+export function isRecognizedRelationKind(kind: unknown): kind is string {
+  return typeof kind === 'string' && KINDS.has(kind);
+}
+
 export function validateRelation(input: unknown): NotationValidationResult {
   const errors: NotationValidationResult['errors'] = [];
   const warnings: NotationValidationResult['warnings'] = [];
@@ -25,7 +29,7 @@ export function validateRelation(input: unknown): NotationValidationResult {
   const d = input;
   if (d.notation !== 'relation') fail('SCHEMA_INVALID', 'notation', 'Expected relation.');
   if (!isCanonicalIdOfType(d.id, 'REL')) fail('SCHEMA_INVALID', 'id', 'Expected a canonical REL ID.');
-  if (typeof d.type !== 'string' || !KINDS.has(d.type)) fail('REL-001', 'type', 'Missing or unknown relation kind.');
+  if (!isRecognizedRelationKind(d.type)) fail('REL-001', 'type', 'Missing or unknown relation kind.');
   for (const field of ['from', 'to']) {
     if (typeof d[field] !== 'string') fail('SCHEMA_INVALID', field, 'Expected one scalar endpoint ID; use separate binary relations.');
     const capabilityAddress = typeof d[field] === 'string' && /^CAPABILITY-[VH][1-9]\d*(?:\.[1-9]\d*)*$/.test(d[field] as string);

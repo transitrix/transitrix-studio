@@ -1,4 +1,6 @@
 import { spawnSync } from 'node:child_process'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
@@ -84,5 +86,92 @@ describe('CLI validate --scope=repo --include-model', () => {
     // acme_corp has pre-existing compliance findings unrelated to this flag —
     // only assert the process ran and did not crash on the new flag.
     expect([0, 1]).toContain(status)
+  })
+})
+
+// Reproduce via the built Studio entry point after `npm run build`.
+// Retained source: Studio 3.11.0, 14b700d691d550535e8b470969a0d49db74f206a.
+// On that base the mixed-kind case incorrectly counts 4 validated, 0 unvalidated.
+const admission = {
+  zone: 'canon', admitted_at: '2026-01-01', admitted_by: 'synthetic-example',
+  gate_checks: { uniqueness: 'pass', consistency: 'pass', completeness: 'pass' },
+  valid_from: '2026-01-01', valid_to: null,
+}
+function withCatalogue(version: string, docs: Record<string, object>, check: (root: string) => void) {
+  const root = mkdtempSync(join(tmpdir(), 'relation-cli-'))
+  try {
+    writeFileSync(join(root, 'transitrix.yaml'), `methodology_version: ${version}\n`)
+    for (const [file, data] of Object.entries(docs)) {
+      mkdirSync(dirname(join(root, file)), { recursive: true })
+      writeFileSync(join(root, file), JSON.stringify(data))
+    }
+    check(root)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}
+const processDocs = () => Object.fromEntries(['A', 'B'].map(label => [
+  `canon/elements/PROCESS-${label}-1.yaml`,
+  { ...admission, notation: 'process', id: `PROCESS-${label}-1`, name: label },
+]))
+const relDoc = (type: string, id = 'REL-SYN-1') => ({
+  ...admission, notation: 'relation', id, type, from: 'PROCESS-A-1', to: 'PROCESS-B-1',
+})
+
+describe('CLI relation coverage', () => {
+  it('names unknown kinds without replacing skip policy with file-scope errors', () => {
+    const file = 'canon/relations/REL-UNKNOWN-1.yaml'
+    withCatalogue('9.0.0', { ...processDocs(),
+      'canon/relations/REL-SYN-1.yaml': relDoc('process_parent'),
+      [file]: relDoc('unknown_kind', 'REL-UNKNOWN-1'),
+    }, root => {
+      for (const strict of [false, true]) {
+        const args = ['validate', '--scope=repo', '--root', root, ...(strict ? ['--strict'] : [])]
+        const json = runCli([...args, '--json'])
+        expect(json.status).toBe(strict ? 1 : 0)
+        const output = JSON.parse(json.stdout)
+        expect(output.coverage).toMatchObject({ discovered: 4, read: 4, validated: 3, unvalidated: 1, failed: 0 })
+        expect(output.coverage.files.find((f: { file: string }) => f.file === file)).toMatchObject({ status: 'unvalidated', read: true })
+        expect(output.views.findings).toEqual([expect.objectContaining({ file, ruleId: 'NOTATION-SKIP-001', severity: strict ? 'error' : 'warning', message: expect.stringContaining('unknown_kind') })])
+        expect(output.findings).toEqual([])
+        const human = runCli(args)
+        expect(human.status).toBe(json.status)
+        expect(human.stdout).toContain('4 discovered, 4 read, 3 validated, 1 unvalidated, 0 failed')
+        for (const text of [file, 'unknown_kind', 'NOTATION-SKIP-001']) expect(human.stdout).toContain(text)
+      }
+      const single = runCli(['validate', join(root, file), '--json'])
+      expect(single.status).toBe(1)
+      expect(single.stdout).toContain('REL-001')
+    })
+  })
+
+  it.each([false, true])('retains supported-kind coverage with dangling endpoint = %s', dangling => {
+    withCatalogue('9.0.0', { ...processDocs(), 'canon/relations/REL-SYN-1.yaml': {
+      ...relDoc('process_parent'), to: dangling ? 'PROCESS-MISSING-1' : 'PROCESS-B-1',
+    } }, root => {
+      const result = runCli(['validate', '--scope=repo', '--root', root, '--json'])
+      const output = JSON.parse(result.stdout)
+      expect(result.status).toBe(dangling ? 1 : 0)
+      expect(output.coverage).toMatchObject({ discovered: 3, read: 3, validated: 3, unvalidated: 0, failed: 0 })
+      expect(output.views.findings).toEqual([])
+      if (dangling) expect(output.findings).toContainEqual(expect.objectContaining({ ruleId: 'REL-002' }))
+      else expect(output.findings).toEqual([])
+    })
+  })
+
+  it.each([false, true])('preserves selected temporal composition, outside lifetime = %s', outside => {
+    withCatalogue('application-composition-contract-1', {
+      'canon/elements/APPLICATION-SYN-1.yaml': { ...admission, notation: 'application', id: 'APPLICATION-SYN-1', name: 'App' },
+      'canon/elements/APPLICATION_COMPONENT-SYN-1.yaml': { ...admission, notation: 'application-component', id: 'APPLICATION_COMPONENT-SYN-1', name: 'Component' },
+      'canon/relations/REL-SYN-1.yaml': { ...relDoc('composition'), from: 'APPLICATION-SYN-1', to: 'APPLICATION_COMPONENT-SYN-1', valid_from: outside ? '2025-01-01' : '2026-01-01' },
+    }, root => {
+      const result = runCli(['validate', '--scope=repo', '--root', root, '--json'])
+      const output = JSON.parse(result.stdout)
+      expect(result.status).toBe(outside ? 1 : 0)
+      expect(output.coverage).toMatchObject({ discovered: 3, read: 3, validated: 2, unvalidated: 1, failed: 0 })
+      expect(output.views.findings).toEqual([expect.objectContaining({ notation: 'application', ruleId: 'NOTATION-SKIP-001', severity: 'warning' })])
+      if (outside) expect(output.findings).toContainEqual(expect.objectContaining({ ruleId: 'REL-003', message: expect.stringContaining('outside endpoint lifetime') }))
+      else expect(output.findings).toEqual([])
+    })
   })
 })
