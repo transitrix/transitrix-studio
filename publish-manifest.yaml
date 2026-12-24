@@ -3,6 +3,7 @@
 # VSIX, npm, JetBrains and Obsidian artifacts have their own packaging entry points.
 # No directory entry implicitly admits future files. The full tracked tree is checked.
 published:
+  - changelog/fragments/composition-opt-in-version-pin-8f24.md
   - changelog/fragments/native-blocks-browser-ui.md
   - tests/ui-blocks.test.ts
   - ui/src/compile-blocks.ts
