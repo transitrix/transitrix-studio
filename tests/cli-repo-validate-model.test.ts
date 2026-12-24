@@ -8,11 +8,22 @@ import { describe, it, expect } from 'vitest'
 
 // Spawns the built CLI (dist/cli.js — produced by the `pretest` build step),
 // same pattern as cli.test.ts.
-const cliPath = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'cli.js')
+// For retained-base evidence, build that checkout first, then run this suite
+// with STUDIO_CLI_PATH=/absolute/base/dist/cli.js STUDIO_RETAINED_BASE=1
+// STUDIO_CLI_EVIDENCE=1 npm run test:core -- tests/cli-repo-validate-model.test.ts.
+// For candidate evidence: npm run build && npm run compile &&
+// STUDIO_CLI_EVIDENCE=1 npm run test:core -- tests/cli-repo-validate-model.test.ts.
+// Capture the checkout's git head and CLI version alongside each runner log.
+const cliPath = process.env.STUDIO_CLI_PATH ?? join(dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'cli.js')
+const retainedBase = process.env.STUDIO_RETAINED_BASE === '1'
 const acmeCorpRoot = join(dirname(fileURLToPath(import.meta.url)), '..', 'organizations', 'acme_corp')
 
 function runCli(args: string[]): { status: number; stdout: string; stderr: string } {
   const r = spawnSync(process.execPath, [cliPath, ...args], { encoding: 'utf8' })
+  if (process.env.STUDIO_CLI_EVIDENCE === '1') {
+    console.log(JSON.stringify({ command: [process.execPath, cliPath, ...args],
+      status: r.status, stdout: r.stdout, stderr: r.stderr, error: r.error?.message }))
+  }
   return { status: r.status ?? 1, stdout: r.stdout ?? '', stderr: r.stderr ?? '' }
 }
 
@@ -128,8 +139,16 @@ describe('CLI relation coverage', () => {
       for (const strict of [false, true]) {
         const args = ['validate', '--scope=repo', '--root', root, ...(strict ? ['--strict'] : [])]
         const json = runCli([...args, '--json'])
-        expect(json.status).toBe(strict ? 1 : 0)
+        expect(json.status).toBe(strict && !retainedBase ? 1 : 0)
         const output = JSON.parse(json.stdout)
+        if (retainedBase) {
+          expect(output.coverage).toMatchObject({ discovered: 4, read: 4, validated: 4, unvalidated: 0, failed: 0 })
+          expect(output.views.findings).toEqual([])
+          const human = runCli(args)
+          expect(human.status).toBe(0)
+          expect(human.stdout).toContain('4 discovered, 4 read, 4 validated, 0 unvalidated, 0 failed')
+          continue
+        }
         expect(output.coverage).toMatchObject({ discovered: 4, read: 4, validated: 3, unvalidated: 1, failed: 0 })
         expect(output.coverage.files.find((f: { file: string }) => f.file === file)).toMatchObject({ status: 'unvalidated', read: true })
         expect(output.views.findings).toEqual([expect.objectContaining({ file, ruleId: 'NOTATION-SKIP-001', severity: strict ? 'error' : 'warning', message: expect.stringContaining('unknown_kind') })])
