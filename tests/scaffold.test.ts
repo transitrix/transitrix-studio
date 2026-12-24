@@ -34,9 +34,11 @@ describe('Studio component authoring entry point', () => {
     const { newGoalElementCommand } = await import('../extension/src/new-element-command.js');
     const root = makeRepo();
     authoring.root = root;
+    writeFileSync(join(root, 'transitrix.yaml'), 'methodology_version: 9.0.0\n');
     await expect(newGoalElementCommand()).rejects.toThrow('Explicit candidate manifest selection required');
-    writeFileSync(join(root, 'transitrix.yaml'), 'methodology_version: application-composition-contract-1\n');
+    writeFileSync(join(root, 'transitrix.yaml'), 'methodology_version: 9.0.0\napplication_composition_contract: 1\n');
     await newGoalElementCommand();
+    expect(readFileSync(join(root, 'transitrix.yaml'), 'utf8')).toBe('methodology_version: 9.0.0\napplication_composition_contract: 1\n');
     const file = join(root, 'canon/elements/03_application/application-components/APPLICATION_COMPONENT-IMPORT-1.yaml');
     expect(authoring.opened).toEqual([file]);
     const before = readFileSync(file, 'utf8');
@@ -50,7 +52,7 @@ describe('Studio component authoring entry point', () => {
     await expect(newGoalElementCommand()).rejects.toThrow('Invalid or duplicate component ID');
     const other = makeRepo();
     authoring.root = other;
-    writeFileSync(join(other, 'transitrix.yaml'), 'methodology_version: application-composition-contract-1\n');
+    writeFileSync(join(other, 'transitrix.yaml'), 'methodology_version: 9.0.0\napplication_composition_contract: 1\n');
     writeCanonElement(other, 'elsewhere/collision.yaml', 'APPLICATION_COMPONENT-IMPORT-1');
     await expect(newGoalElementCommand()).rejects.toThrow('Invalid or duplicate component ID');
   });

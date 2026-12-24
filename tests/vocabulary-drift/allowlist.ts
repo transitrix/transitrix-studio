@@ -21,10 +21,11 @@ export interface AllowlistEntry {
   reason: string;
 }
 
-/** Next review of the unchanged 22 divergence keys, rechecked on 2026-12-12.
- *  Current evidence: PR #788. Prior per-key conditions: docs/internal/vocabulary-review-2026-11-16.md.
+/** Next review of the unchanged 22 divergence keys, rechecked on 2026-12-23.
+ *  Owner: Studio maintainer. Evidence: PR #794.
+ *  Resolution conditions: docs/internal/vocabulary-review-2026-11-16.md.
  *  New or stale divergences still fail; no runtime vocabulary is changed. */
-const NEXT_REVIEW = '2026-12-22';
+const NEXT_REVIEW = '2027-01-04';
 
 export const ALLOWLIST: readonly AllowlistEntry[] = [
   {
@@ -148,7 +149,7 @@ export const ALLOWLIST: readonly AllowlistEntry[] = [
     key: 'relation_types:unbound',
     review_by: NEXT_REVIEW,
     reason:
-      'src/validators/relation.ts has a private KINDS set, while repo graph checks cover selected kinds. ' +
+      'src/validators/relation.ts has a private KINDS set, while repo graph checks cover selected kinds including opt-in composition. ' +
       'There is no shared cross-consumer registry: binding the local set requires a separate review of its later-version extra kinds, not silently claiming vocabulary parity.',
   },
   {

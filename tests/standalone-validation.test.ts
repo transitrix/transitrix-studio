@@ -68,7 +68,7 @@ describe('actual repository coverage dispatch', () => {
   const baseline = [edge('REL-1',crm,imp,'2026-01-01','2026-04-15'),
    edge('REL-2',ops,imp,'2026-04-16'),edge('REL-3',imp,parser)];
   const run = (relations:Record<string,unknown>[], nodes:Record<string,unknown>[]=elements) => {
-   const files:Record<string,string>={'transitrix.yaml':'methodology_version: application-composition-contract-1\n'};
+   const files:Record<string,string>={'transitrix.yaml':'methodology_version: 9.0.0\napplication_composition_contract: 1\n'};
    for(const d of nodes) files[`canon/elements/${d.id}.yaml`]=yaml.dump(d);
    for(const d of relations) files[`canon/relations/${d.id}.yaml`]=yaml.dump(d);
    return repo(files).canon;
@@ -104,7 +104,7 @@ describe('actual repository coverage dispatch', () => {
    admission_state:'proposed', proposed_at:'2026-01-01', proposed_by:'transitrix-studio',
    gate_checks:{uniqueness:'pending_review', consistency:'pending_review', completeness:'pending_review'}};
   const proposalResult = repo({
-   'transitrix.yaml':'methodology_version: application-composition-contract-1\n',
+   'transitrix.yaml':'methodology_version: 9.0.0\napplication_composition_contract: 1\n',
    [`canon/elements/03_application/application-components/${parser}.yaml`]:yaml.dump(proposal),
   });
   expect(proposalResult.canon).toEqual([]);
@@ -142,12 +142,12 @@ describe('actual repository coverage dispatch', () => {
   expect(deepCycle.message).toContain('2026-01-01');
   for(const id of chain) expect(deepCycle.message).toContain(id);
   for(const d of deepEdges) expect(deepCycle.message).toContain(d.id);
- });
+ }, 15_000); // Includes two 1,100-node filesystem-backed graph checks.
 
  it('dispatches candidate components and retains unsupported-version coverage', () => {
   const component = {...envelope, notation:'application-component', id:'APPLICATION_COMPONENT-IMPORT-1'};
   const file = 'canon/elements/03_application/application-components/APPLICATION_COMPONENT-IMPORT-1.yaml';
-  const selected = {'transitrix.yaml':'methodology_version: application-composition-contract-1\n'};
+  const selected = {'transitrix.yaml':'methodology_version: 9.0.0\napplication_composition_contract: 1\n'};
   const good = repo({...selected, [file]:yaml.dump(component)});
   expect(good.coverage).toMatchObject({discovered:1, validated:1, unvalidated:0});
   expect(good.views.filter(f => f.severity === 'error')).toEqual([]);

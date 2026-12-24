@@ -234,7 +234,7 @@ function checkActionElements(elements: RepoDoc[], findings: RepoFinding[]): void
 export function checkElementHygiene(input: RepoModelInput, findings: RepoFinding[]): void {
   checkGoalElements(input.elements, findings);
   checkActionElements(input.elements, findings);
-  if (input.methodologyVersion === 'application-composition-contract-1') checkComposition(input, findings);
+  if (input.compositionContract1 || input.methodologyVersion === 'application-composition-contract-1') checkComposition(input, findings);
 }
 
 function checkComposition(input: RepoModelInput, findings: RepoFinding[]): void {

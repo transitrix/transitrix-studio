@@ -21,6 +21,7 @@ export interface NotationValidationResult {
 
 export interface ValidateNotationOptions {
   methodologyVersion?: string;
+  compositionContract1?: boolean;
   /** Loaded admitted primitives, for subtype and temporal reference checks. */
   documents?: ReadonlyMap<string, Record<string, unknown>>;
   capabilityAttributes?: ReadonlyMap<string, import('@transitrix/diagrams/capability-map/resolve-maturity.js').ResolvedCapabilityAttributes>;
