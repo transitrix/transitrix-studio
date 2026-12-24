@@ -154,7 +154,10 @@ describe('CLI relation coverage', () => {
       expect(result.status).toBe(dangling ? 1 : 0)
       expect(output.coverage).toMatchObject({ discovered: 3, read: 3, validated: 3, unvalidated: 0, failed: 0 })
       expect(output.views.findings).toEqual([])
-      if (dangling) expect(output.findings).toContainEqual(expect.objectContaining({ ruleId: 'REL-002' }))
+      // Legacy canon findings omit severity; omission is the blocking error tier.
+      if (dangling) expect(output.findings.map((f: { severity?: string }) => ({
+        ...f, severity: f.severity ?? 'error',
+      }))).toContainEqual(expect.objectContaining({ ruleId: 'REL-002', severity: 'error' }))
       else expect(output.findings).toEqual([])
     })
   })
@@ -170,7 +173,9 @@ describe('CLI relation coverage', () => {
       expect(result.status).toBe(outside ? 1 : 0)
       expect(output.coverage).toMatchObject({ discovered: 3, read: 3, validated: 2, unvalidated: 1, failed: 0 })
       expect(output.views.findings).toEqual([expect.objectContaining({ notation: 'application', ruleId: 'NOTATION-SKIP-001', severity: 'warning' })])
-      if (outside) expect(output.findings).toContainEqual(expect.objectContaining({ ruleId: 'REL-003', message: expect.stringContaining('outside endpoint lifetime') }))
+      if (outside) expect(output.findings.map((f: { severity?: string }) => ({
+        ...f, severity: f.severity ?? 'error',
+      }))).toContainEqual(expect.objectContaining({ ruleId: 'REL-003', severity: 'error', message: expect.stringContaining('outside endpoint lifetime') }))
       else expect(output.findings).toEqual([])
     })
   })
