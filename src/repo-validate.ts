@@ -1,4 +1,5 @@
 import { isoDate } from '@transitrix/diagrams/standalone/validate.js';
+import { isRecognizedRelationKind } from './validators/relation.js';
 import { resolveCapabilityAttributes } from '@transitrix/diagrams/capability-map/resolve-maturity.js';
 import { collectStrategyCoverageObservations } from '@transitrix/diagrams/repo-validate/check-strategy-chain.js';
 import { readMethodologySelection } from './methodology-version.js';
@@ -397,6 +398,22 @@ function completeRepoCoverage(
         file.startsWith(`canon/${dir}/`) && notations.has(notation));
       const canonChecked = (inElements && ['goal', 'action', 'activity'].includes(notation))
         || (file.startsWith('canon/relations/') && notation === 'relation');
+      if (file.startsWith('canon/relations/') && notation === 'relation') {
+        const kind = (data as Record<string, unknown>).type;
+        // The selected candidate has a delegated repo check, not a released
+        // file-validator kind. Keep its existing coverage and diagnostics.
+        const compositionChecked = kind === 'composition'
+          && (ctx.compositionContract1 || ctx.methodologyVersion === 'application-composition-contract-1');
+        if (!isRecognizedRelationKind(kind) && !compositionChecked) {
+          record.status = 'unvalidated';
+          result.skipped.push({ file, notation });
+          result.views.push({
+            ...unvalidatedFinding(file, notation),
+            message: `Relation kind ${JSON.stringify(kind) ?? '(missing)'} has no applicable validator in this scope; file is unvalidated.`,
+          });
+          continue;
+        }
+      }
       if (inViews) {
         record.status = result.views.some(f => f.file === file && f.ruleId === 'PARSE')
           ? 'failed' : (result.skipped.some(s => s.file === file) || result.views.some(f => f.file === file && f.ruleId === 'NOTATION-SKIP-001')) ? 'unvalidated' : 'validated';
