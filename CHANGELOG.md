@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.12.0] — 2026-12-24
+
+### Fixed
+
+- Report unsupported relation types as unvalidated rather than counting them as validated. (#795)
+
+- **Enable Application Component and Composition without replacing the Methodology version.** Set `application_composition_contract: 1` in `transitrix.yaml` and keep the numeric `methodology_version` (for example, `9.0.0`). The legacy `methodology_version: application-composition-contract-1` setting remains accepted.
+
+### Packages
+
+- CLI 2.15.0 and diagrams 1.19.0 include the updated model validation.
+
 ## [3.11.0] — 2026-12-19
 
 ### Added
