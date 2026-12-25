@@ -2,6 +2,10 @@
 
 <!-- Describe the change: what was added, fixed, or changed, and what it does. -->
 
+## Product outcome
+
+<!-- Describe what users can do or observe after this change. -->
+
 ## How it is verified
 
 <!-- Test approach: how a reviewer can verify the change works. -->
