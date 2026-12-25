@@ -1,0 +1,24 @@
+name: PR template
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  advisory:
+    name: PR template (advisory)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/check-pr-template.mjs
+            scripts/check-pr-template.test.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node --test scripts/check-pr-template.test.mjs
+      - run: node scripts/check-pr-template.mjs

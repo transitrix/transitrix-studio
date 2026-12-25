@@ -24,6 +24,7 @@ published:
   - .github/workflows/npm-publish.yml
   - .github/workflows/openvsx-publish.yml
   - .github/workflows/pr-description-policy.yml
+  - .github/workflows/pr-template.yml
   - .github/workflows/public-surface-hygiene.yml
   - .github/workflows/simple-pr-automerge.yml
   - .github/workflows/obsidian-plugin-build.yml
@@ -779,6 +780,8 @@ published:
   - scripts/changelog-fragments.mjs
   - scripts/check-no-cervin-yaml.mjs
   - scripts/check-pr-description.mjs
+  - scripts/check-pr-template.mjs
+  - scripts/check-pr-template.test.mjs
   - scripts/check-publish-manifest.mjs
   - scripts/check-publish-manifest.test.mjs
   - scripts/check-release-versions.mjs
